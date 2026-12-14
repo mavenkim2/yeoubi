@@ -206,6 +206,8 @@ add_executable(yeoubi_virtual_textures
                ${CMAKE_CURRENT_SOURCE_DIR}/src/scene/scene.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/cmd/virtual_textures.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/core/string_builder.cpp
+               # TODO: really shouldn't have to add this here
+               ${CMAKE_CURRENT_SOURCE_DIR}/src/io/usd_volume.cpp
                ${YBI_MINIZ_SOURCE}
 )
 
@@ -268,6 +270,7 @@ add_executable(yeoubi
                ${CMAKE_CURRENT_SOURCE_DIR}/src/io/image.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/io/usd.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/io/usd_material.cpp
+               ${CMAKE_CURRENT_SOURCE_DIR}/src/io/usd_volume.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/material/shader_compilation.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/material/material_compilation.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/src/scene/scene.cpp

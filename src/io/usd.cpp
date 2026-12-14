@@ -10,6 +10,7 @@
 #include "core/thread_context.h"
 #include "io/usd_helpers.h"
 #include "io/usd_material.h"
+#include "io/usd_volume.h"
 #include "pxr/base/gf/vec3d.h"
 #include "pxr/base/gf/vec3f.h"
 #include "scene/scene.h"
@@ -52,6 +53,7 @@
 #include <pxr/usd/usdShade/output.h>
 #include <pxr/usd/usdShade/udimUtils.h>
 #include <pxr/usd/usdShade/utils.h>
+#include <pxr/usd/usdVol/volume.h>
 #include <string>
 #include <tbb/parallel_for.h>
 #include <unordered_set>
@@ -104,6 +106,8 @@ struct USDPrimTraversalData
     std::vector<pxr::UsdPrim> rectLights;
     std::vector<pxr::UsdPrim> environmentLight;
     std::vector<pxr::UsdPrim> sphereLights;
+
+    std::vector<pxr::UsdPrim> volumes;
 
     std::vector<pxr::UsdGeomCamera> cameras;
 };
@@ -1150,6 +1154,10 @@ void USDSceneLoader::TraversePrim(USDPrimTraversalData *data,
         {
             data->sphereLights.push_back(prim);
         }
+        else if (prim.IsA<pxr::UsdVolVolume>())
+        {
+            data->volumes.push_back(prim);
+        }
 
         if (!pushChildren)
         {
@@ -1652,10 +1660,12 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
             NamedCamera namedCamera;
             namedCamera.name = usdCamera.GetPath().GetString();
             namedCamera.camera.worldUp = worldUp;
-            namedCamera.camera.cameraFromWorld = ConvertAffineTransform(frustum.ComputeViewMatrix());
-            namedCamera.camera.clipFromCamera = ConvertMatrix4x4(frustum.ComputeProjectionMatrix());
-            namedCamera.camera.verticalFovRadians = DegreesToRadians(
-                float(gfCam.GetFieldOfView(pxr::GfCamera::FOVVertical)));
+            namedCamera.camera.cameraFromWorld =
+                ConvertAffineTransform(frustum.ComputeViewMatrix());
+            namedCamera.camera.clipFromCamera =
+                ConvertMatrix4x4(frustum.ComputeProjectionMatrix());
+            namedCamera.camera.verticalFovRadians =
+                DegreesToRadians(float(gfCam.GetFieldOfView(pxr::GfCamera::FOVVertical)));
             AffineTransform renderFromCamera;
             if (!namedCamera.camera.cameraFromWorld.TryInverse(&renderFromCamera))
                 return nullptr;
@@ -1679,8 +1689,7 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
 
     for (NamedCamera &namedCamera : container->cameras)
     {
-        namedCamera.camera.rasterFromCamera =
-            rasterFromNDC * namedCamera.camera.clipFromCamera;
+        namedCamera.camera.rasterFromCamera = rasterFromNDC * namedCamera.camera.clipFromCamera;
         namedCamera.camera.width = targetWidth;
         namedCamera.camera.height = targetHeight;
     }
@@ -1850,6 +1859,17 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
         mesh.SetIndicesHandle({internStates.indices.ResolveIndex(mesh.GetIndicesHandle().index)});
     }
 #endif
+
+    // Get all volumes
+    for (size_t sceneIndex = 0; sceneIndex < traversalDatas.size(); sceneIndex++)
+    {
+        // TODO: maybe get rid of this double nested for loop
+        USDPrimTraversalData &data = traversalDatas[sceneIndex];
+        for (pxr::UsdPrim vol : data.volumes)
+        {
+            ProcessVolume(vol);
+        }
+    }
 
     // Get all materials
     for (size_t sceneIndex = 0; sceneIndex < traversalDatas.size(); sceneIndex++)
@@ -2110,8 +2130,7 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
             EnvmapLight light;
             light.texturePath = texture.GetResolvedPath();
             light.textureFormat = format.GetString();
-            light.localToWorld =
-                ConvertAffineTransform(xformCache.GetLocalToWorldTransform(prim));
+            light.localToWorld = ConvertAffineTransform(xformCache.GetLocalToWorldTransform(prim));
             light.radianceScale =
                 Vec3f(color[0], color[1], color[2]) * intensity * exp2f(exposure);
 
