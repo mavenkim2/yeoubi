@@ -20,14 +20,19 @@ void ProcessVolume(pxr::UsdPrim prim)
 
         if (fieldPrim.IsA<pxr::UsdVolOpenVDBAsset>())
         {
+#ifdef YBI_ENABLE_OPENVDB
             pxr::UsdVolOpenVDBAsset field(fieldPrim);
             pxr::SdfAssetPath asset;
-            if (field.GetFilePathAttr().Get(&asset))
-            {
-                const std::string &filename = asset.GetResolvedPath();
+            pxr::TfToken gridName;
 
-                ProcessVolume(filename);
+            if (field.GetFilePathAttr().Get(&asset) && field.GetFieldNameAttr().Get(&gridName) &&
+                !gridName.IsEmpty())
+            {
+                ProcessVolume(asset.GetResolvedPath(), gridName.GetString());
             }
+#else
+            printf("Application built without OpenVDB. Skipping OpenVDB asset.\n");
+#endif
         }
         else
         {

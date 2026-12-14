@@ -163,6 +163,16 @@ list(APPEND YBI_DEPENDENCIES meshoptimizer)
 
 list(APPEND YBI_THIRD_PARTY_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/meshoptimizer/src")
 
+set(OPENVDB_ROOT "" CACHE PATH "OpenVDB installation prefix")
+set(WITH_OPENVDB OFF)
+if (OPENVDB_ROOT)
+    add_subdirectory(src/io)
+    if (WITH_OPENVDB)
+        list(APPEND YBI_DEPENDENCIES ybi_openvdb)
+        list(APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_OPENVDB)
+    endif()
+endif()
+
 # USD
 set(USD_ROOT "" CACHE PATH "Path to the OpenUSD installation directory")
 if (USD_ROOT)
@@ -225,6 +235,10 @@ target_link_libraries(yeoubi_virtual_textures PRIVATE
     ${OPENUSD_LIBRARIES}
     TIFF::tiff
 )
+
+if (WITH_OPENVDB)
+    target_link_libraries(yeoubi_virtual_textures PRIVATE ybi_openvdb)
+endif()
 
 target_compile_definitions(yeoubi_virtual_textures PRIVATE
     ${YBI_COMPILE_DEFINITIONS}
@@ -526,6 +540,17 @@ target_link_libraries(yeoubi PRIVATE
     ${YBI_DEPENDENCIES}
     TIFF::tiff
 )
+
+if (WITH_OPENVDB AND WIN32)
+    foreach(volume_target yeoubi yeoubi_virtual_textures)
+        add_custom_command(TARGET ${volume_target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${YBI_OPENVDB_RUNTIME_FILES}
+                "$<TARGET_FILE_DIR:${volume_target}>"
+            COMMAND_EXPAND_LISTS
+            VERBATIM)
+    endforeach()
+endif()
 
 target_compile_definitions(yeoubi PRIVATE
     ${YBI_COMPILE_DEFINITIONS}
