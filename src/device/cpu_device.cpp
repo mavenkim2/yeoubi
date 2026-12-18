@@ -1,8 +1,8 @@
 #include "device/cpu_device.h"
 #include "core/allocation.h"
+#include "kernel/backend/cpu/kernel.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/backend/cpu/guiding/dispatch.h"
-#include "kernel/backend/cpu/kernel.h"
 #undef YBI_KERNEL
 #undef YBI_SHARED
 #undef YBI_ITERATE_WORK_ITEMS
@@ -10,27 +10,25 @@
 #undef YBI_END_ITERATE_WORK_ITEMS
 #undef YBI_FIRST_THREAD
 #endif
+#include "kernel/backend/cpu/megakernel.h"
 #include <cstring>
 
 namespace ybi
 {
 
-CPUDevice::CPUDevice(bool)
-    : totalAllocated(0), bvhTotalAllocated(0), supportsClusterBVHs(false)
-{
-}
+CPUDevice::CPUDevice(bool) : totalAllocated(0), bvhTotalAllocated(0), supportsClusterBVHs(false) {}
 
 CPUDevice::~CPUDevice() = default;
 
 std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDesc &desc)
 {
-#if defined(YBI_ENABLE_PATH_GUIDING)
     struct KernelEntry
     {
         const char *name;
         void (*function)(void **arguments);
     };
     static const KernelEntry entries[] = {
+#if defined(YBI_ENABLE_PATH_GUIDING)
         {"ReturnRetiredRecordsKernel",
          DispatchKernelCPU<RadianceRecorder, ReturnRetiredRecordsKernel>},
 
@@ -62,8 +60,7 @@ std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDe
          DispatchKernelCPU<PathGuidingKdTreeParams, AccumulateNodePositionStatisticsKernel>},
         {"SelectNodeSplitsKernel",
          DispatchKernelCPU<PathGuidingKdTreeParams, SelectNodeSplitsKernel>},
-        {"PartitionCountKernel",
-         DispatchKernelCPU<PathGuidingKdTreeParams, PartitionCountKernel>},
+        {"PartitionCountKernel", DispatchKernelCPU<PathGuidingKdTreeParams, PartitionCountKernel>},
         {"PartitionExclusiveScanKernel",
          DispatchKernelCPU<PathGuidingKdTreeParams, PartitionExclusiveScanKernel>},
         {"PartitionSamplesKernel",
@@ -104,13 +101,17 @@ std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDe
          DispatchKernelCPU<PathGuidingKdTreeParams, UpdateComponentDistancesKernel>},
         {"ApplyParallaxShiftDispatchKernel",
          DispatchKernelCPU<PathGuidingKdTreeParams, ApplyParallaxShiftDispatchKernel>},
+#endif
+        /************************************************************
+         * Megakernel
+         ************************************************************/
+        {"Megakernel", DispatchKernelCPU<KernelParams, Megakernel>},
     };
     for (const KernelEntry &entry : entries)
     {
         if (desc.entryName == entry.name)
             return std::make_unique<CPUDeviceKernel>(entry.function);
     }
-#endif
     YBI_ASSERT(false && "CPU kernel is unavailable");
     return nullptr;
 }
@@ -193,7 +194,9 @@ BVHHandle CPUDevice::BuildTriangleBVH(DeviceArena *, DataContainer *, Mesh &)
     return {};
 }
 
-BVHHandle CPUDevice::BuildInstancesBVH(DeviceArena *, const Array<Instance> &, DataContainer *,
+BVHHandle CPUDevice::BuildInstancesBVH(DeviceArena *,
+                                       const Array<Instance> &,
+                                       DataContainer *,
                                        const Array<int> &)
 {
     YBI_ASSERT(false && "CPUDevice::BuildInstancesBVH is not implemented yet");
@@ -307,7 +310,9 @@ void CPUDevice::CopyToDevice3DAsync(DeviceStream &, DeviceTexture &, const Devic
     YBI_ASSERT(false && "CPUDevice::CopyToDevice3DAsync is not implemented yet");
 }
 
-void CPUDevice::CopyToDevice3DBatchAsync(DeviceStream &, const DeviceTextureBatchCopyDesc *, size_t)
+void CPUDevice::CopyToDevice3DBatchAsync(DeviceStream &,
+                                         const DeviceTextureBatchCopyDesc *,
+                                         size_t)
 {
     YBI_ASSERT(false && "CPUDevice::CopyToDevice3DBatchAsync is not implemented yet");
 }
@@ -318,7 +323,8 @@ bool CPUDevice::CompileKernel(const std::string &, DeviceModule &)
     return false;
 }
 
-bool CPUDevice::RegisterDirectCallables(DeviceModule, const std::vector<std::string> &,
+bool CPUDevice::RegisterDirectCallables(DeviceModule,
+                                        const std::vector<std::string> &,
                                         std::vector<uint32_t> &)
 {
     YBI_ASSERT(false && "CPUDevice::RegisterDirectCallables is not implemented yet");
@@ -359,7 +365,9 @@ bool CPUDevice::SupportsClusterBVHs() const
     return false;
 }
 
-BVHHandle CPUDevice::BuildClusterBVH(DeviceArena *, DataContainer *, const Mesh &,
+BVHHandle CPUDevice::BuildClusterBVH(DeviceArena *,
+                                     DataContainer *,
+                                     const Mesh &,
                                      const MeshletClustersResult &)
 {
     YBI_ASSERT(false && "CPUDevice::BuildClusterBVH is not implemented yet");
@@ -398,4 +406,4 @@ bool CPUDevice::CreatePipeline(MaterialBackend)
     return false;
 }
 
-}
+} // namespace ybi
