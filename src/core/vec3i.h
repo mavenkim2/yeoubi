@@ -63,6 +63,14 @@ public:
         return *this;
     }
 
+    YBI_CPU_GPU Vec3i &operator+=(int rhs)
+    {
+        x += rhs;
+        y += rhs;
+        z += rhs;
+        return *this;
+    }
+
     YBI_CPU_GPU Vec3i &operator-=(Vec3i rhs)
     {
         x -= rhs.x;
@@ -224,16 +232,14 @@ YBI_CPU_GPU constexpr bool operator!=(Vec3i lhs, Vec3i rhs)
 
 YBI_CPU_GPU constexpr Vec3i Min(Vec3i a, Vec3i b)
 {
-    return Vec3i(ybi::Min<int32_t>(a.x, b.x),
-                 ybi::Min<int32_t>(a.y, b.y),
-                 ybi::Min<int32_t>(a.z, b.z));
+    return Vec3i(
+        ybi::Min<int32_t>(a.x, b.x), ybi::Min<int32_t>(a.y, b.y), ybi::Min<int32_t>(a.z, b.z));
 }
 
 YBI_CPU_GPU constexpr Vec3i Max(Vec3i a, Vec3i b)
 {
-    return Vec3i(ybi::Max<int32_t>(a.x, b.x),
-                 ybi::Max<int32_t>(a.y, b.y),
-                 ybi::Max<int32_t>(a.z, b.z));
+    return Vec3i(
+        ybi::Max<int32_t>(a.x, b.x), ybi::Max<int32_t>(a.y, b.y), ybi::Max<int32_t>(a.z, b.z));
 }
 
 } // namespace ybi

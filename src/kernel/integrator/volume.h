@@ -5,6 +5,7 @@
 #include "core/vec3f.h"
 #include "device/cuda_compat.h"
 #include "kernel/launch/kernel_params.h"
+#include "kernel/volume/volume.h"
 
 namespace ybi
 {
@@ -45,48 +46,63 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     // ln(1 - t) = -sigmay
     // ln(1-t) / -sigma = y
 
-    // TODO: somehow get these
-    float majorant;
-    float endT;
-
+    const Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
     RNG rng = sampleState->ReadRNG(sampleIndex);
     float currentT = sampleState->ReadT(sampleIndex);
     Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
 
-    float u = rng.Uniform();
+    VolumeIterator iterator(
+        params.volumeGrid, params.volumeNodes, params.volumesBoundsMin, params.volumesBoundsMax);
 
-    for (;;)
+    if (!iterator.Init(rayOrigin, rayDirection, currentT))
+        return;
+
+    for (int steps = 0; steps < 128; steps++)
     {
-        // Sample distance
-        float t = logf(1 - u) / -majorant;
-        float newT = currentT + t;
-        if (newT >= endT)
+        float majorant = iterator.GetMajorant();
+        float endT = iterator.GetEndT();
+
+        float u = rng.Uniform();
+
+        float cellT = 0.f;
+        for (;;)
         {
-            break;
+            // Sample distance
+            float t = logf(1 - u) / -majorant;
+            float newT = cellT + t;
+            if (newT >= endT)
+            {
+                break;
+            }
+            float density = iterator.GetDensity(newT);
+            float scatterProb = density / majorant;
+
+            if (u < scatterProb)
+            {
+                // Scatter
+                u /= scatterProb;
+
+                // Sample new ray direction based on phase function
+                const float g = .877;
+                const Vec3f newRayDirection =
+                    SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
+
+                // TODO: write position
+                sampleState->WriteRayDirection(sampleIndex, newRayDirection);
+
+                break;
+            }
+            else
+            {
+                u = (u - scatterProb) / (1 - scatterProb);
+                // Null scatter, keep stepping within cell
+                cellT = newT;
+            }
         }
-        float density = 0.f; // somehow query density
-        float scatterProb = density / majorant;
 
-        if (u < scatterProb)
+        if (!iterator.Next())
         {
-            // Scatter
-            u /= scatterProb;
-
-            // Sample new ray direction based on phase function
-            // const float g = .877;
-            const Vec3f newRayDirection =
-                SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
-
-            // TODO: write position
-            sampleState->WriteRayDirection(sampleIndex, newRayDirection);
-
-            break;
-        }
-        else
-        {
-            u = (u - scatterProb) / (1 - scatterProb);
-            // Null scatter, keep stepping within cell
-            currentT = newT;
+            return;
         }
     }
 
