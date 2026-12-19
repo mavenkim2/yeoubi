@@ -1,4 +1,4 @@
-#include "render/wavefront_integrator.h"
+#include "render/integrator/wavefront_integrator.h"
 #include "core/math.h"
 #include "device/device.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
@@ -26,11 +26,12 @@ bool WavefrontIntegrator::ExportGuidingCells(const std::string &path, std::strin
     if (pathGuidingSystem)
         return pathGuidingSystem->ExportGuidingCells(path, error);
 #endif
-    if (error) *error = "Path guiding is unavailable; build with YBI_ENABLE_PATH_GUIDING=ON.";
+    if (error)
+        *error = "Path guiding is unavailable; build with YBI_ENABLE_PATH_GUIDING=ON.";
     return false;
 }
 
-WavefrontIntegrator::WavefrontIntegrator(Device *device) : device(device)
+WavefrontIntegrator::WavefrontIntegrator(Device *device) : Integrator(device)
 {
     if (!device)
         return;

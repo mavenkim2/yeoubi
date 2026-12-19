@@ -3,6 +3,7 @@
 #include "core/vec2u.h"
 #include "device/device_memory.h"
 #include "kernel/state/types.h"
+#include "render/integrator/integrator.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,16 +19,16 @@ struct WavefrontParams;
 class PathGuidingSystem;
 #endif
 
-class WavefrontIntegrator
+class WavefrontIntegrator : public Integrator
 {
 public:
     WavefrontIntegrator(Device *device);
-    ~WavefrontIntegrator();
+    ~WavefrontIntegrator() override;
 
     bool RenderSamples(const KernelParams &params);
-    bool RenderSamples(const KernelParams &params, Vec2u outputSize);
-    bool ExportGuidingCells(const std::string &path, std::string *error = nullptr) const;
-    void FinishGuidingTraining();
+    bool RenderSamples(const KernelParams &params, Vec2u outputSize) override;
+    bool ExportGuidingCells(const std::string &path, std::string *error = nullptr) const override;
+    void FinishGuidingTraining() override;
 
 private:
     static constexpr uint32_t batchSize = 512u * 1024u;
@@ -35,7 +36,6 @@ private:
     void AllocateSampleState(WavefrontSampleState &state);
     void FreeSampleState();
 
-    Device *device;
     WavefrontSampleState sampleState{};
     WavefrontSampleState compactionState{};
     std::vector<DeviceBuffer<std::byte>> sampleStateBuffers;

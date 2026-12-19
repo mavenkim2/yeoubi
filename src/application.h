@@ -1,8 +1,8 @@
+#include "core/vec2u.h"
 #include "device/device_memory.h"
 #include "device/device_texture.h"
-#include "kernel/launch/kernel_params.h"
-#include "core/vec2u.h"
 #include "io/camera_json.h"
+#include "kernel/launch/kernel_params.h"
 #include "render/progressive_state.h"
 #include <memory>
 #include <optional>
@@ -19,7 +19,7 @@ class CameraController;
 class DeviceArena;
 class DeviceKernel;
 class VirtualTextureManager;
-class WavefrontIntegrator;
+class Integrator;
 
 enum class DeviceKind;
 
@@ -104,16 +104,18 @@ private:
     std::string loadError;
 
     ProgressiveState progressiveState;
-    std::unique_ptr<WavefrontIntegrator> integrator;
+    std::unique_ptr<Integrator> integrator;
     DeviceBuffer<Vec3f> kernelOutput;
     DeviceBuffer<Vec3f> accumulation;
     std::unique_ptr<DeviceKernel> accumulateKernel;
     bool hasRenderedFrame = false;
 
 public:
-    InteractiveApplication(DeviceKind kind, const std::string &initialScenePath = {},
+    InteractiveApplication(DeviceKind kind,
+                           const std::string &initialScenePath = {},
                            std::optional<CameraJson> cameraOverride = {},
-                           size_t windowWidth = 1920, size_t windowHeight = 1080);
+                           size_t windowWidth = 1920,
+                           size_t windowHeight = 1080);
     virtual ~InteractiveApplication();
     void Run() override;
 
@@ -133,14 +135,16 @@ private:
     bool singlePixel = false;
     std::unique_ptr<SceneSession> session;
     KernelParams params{};
-    std::unique_ptr<WavefrontIntegrator> integrator;
+    std::unique_ptr<Integrator> integrator;
     DeviceBuffer<Vec3f> kernelOutput;
     DeviceBuffer<Vec3f> accumulation;
     DeviceBuffer<uint8_t> outputImage;
     std::unique_ptr<DeviceKernel> accumulateKernel;
 
 public:
-    OfflineApplication(DeviceKind kind, const std::string &filePath, uint32_t sampleCount,
+    OfflineApplication(DeviceKind kind,
+                       const std::string &filePath,
+                       uint32_t sampleCount,
                        const std::string &outputPath,
                        std::optional<CameraJson> cameraOverride = {},
                        std::optional<Vec2u> pixel = {},

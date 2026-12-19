@@ -219,7 +219,10 @@ struct Device
     virtual std::unique_ptr<DeviceEventTimer> StartEventTimer(DeviceStream *stream = nullptr);
     virtual void StopEventTimer(DeviceEventTimer &timer, DeviceStream *stream = nullptr);
     virtual void SyncDeviceStream(DeviceStream *stream = nullptr) = 0;
-    void SyncDeviceStream(DeviceStream &stream) { SyncDeviceStream(&stream); }
+    void SyncDeviceStream(DeviceStream &stream)
+    {
+        SyncDeviceStream(&stream);
+    }
     virtual void RecordDeviceEvent(DeviceStream *stream, DeviceEvent &event) = 0;
     virtual void WaitDeviceEvent(DeviceStream &stream, DeviceEvent &event) = 0;
     virtual void CopyToDevice3D(DeviceTexture &texture, const DeviceTextureCopyDesc &desc) = 0;
@@ -236,8 +239,7 @@ struct Device
                                          std::vector<uint32_t> &callableIndices) = 0;
     virtual std::string GetCallableFunctionSignature() const = 0;
     virtual std::string GetDirectCallablePrefix() const = 0;
-    virtual void ExecuteKernel(DeviceKernel &kernel,
-                               const DeviceKernelLaunchDesc &desc) = 0;
+    virtual void ExecuteKernel(DeviceKernel &kernel, const DeviceKernelLaunchDesc &desc) = 0;
 
     virtual bool SupportsClusterBVHs() const = 0;
     virtual BVHHandle BuildClusterBVH(DeviceArena *deviceArena,
@@ -259,6 +261,7 @@ struct Device
         return true;
     }
     virtual void CopyDeviceToDeviceAsync(void *dst, void *ptr, size_t size) = 0;
+    virtual DeviceKind GetDeviceKind() const = 0;
 };
 
 } // namespace ybi

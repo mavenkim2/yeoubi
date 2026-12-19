@@ -406,4 +406,9 @@ bool CPUDevice::CreatePipeline(MaterialBackend)
     return false;
 }
 
+DeviceKind CPUDevice::GetDeviceKind() const
+{
+    return DeviceKind::CPU;
+}
+
 } // namespace ybi

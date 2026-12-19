@@ -155,8 +155,7 @@ struct CUDADevice : Device
                                  std::vector<uint32_t> &callableIndices) override;
     std::string GetCallableFunctionSignature() const override;
     std::string GetDirectCallablePrefix() const override;
-    void ExecuteKernel(DeviceKernel &kernel,
-                       const DeviceKernelLaunchDesc &desc) override;
+    void ExecuteKernel(DeviceKernel &kernel, const DeviceKernelLaunchDesc &desc) override;
 
     void InitializeOptix(bool createRendererPipeline);
     bool CreateOptixPipeline(const std::string &ptx);
@@ -174,6 +173,7 @@ struct CUDADevice : Device
     void CreatePipeline() override;
     void DestroyPipeline() override;
     bool CreatePipeline(MaterialBackend backend) override;
+    DeviceKind GetDeviceKind() const override;
 
 private:
     std::unique_ptr<DeviceKernel> generateCameraRays;

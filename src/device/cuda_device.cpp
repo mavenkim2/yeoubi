@@ -25,8 +25,8 @@
 #include <istream>
 #include <iterator>
 #include <memory>
-#include <nvtx3/nvtx3.hpp>
 #include <nvrtc.h>
+#include <nvtx3/nvtx3.hpp>
 #include <optix_function_table_definition.h>
 #include <optix_stack_size.h>
 #include <optix_stubs.h>
@@ -420,8 +420,8 @@ void CUDADevice::CopyToDeviceAsync(void *dst, void *ptr, size_t size)
 void CUDADevice::CopyDeviceToDeviceAsync(void *dst, void *ptr, size_t size)
 {
     ContextScope scope(this);
-    CUDA_ASSERT(cuMemcpyDtoDAsync(reinterpret_cast<CUdeviceptr>(dst),
-                                reinterpret_cast<CUdeviceptr>(ptr), size, 0));
+    CUDA_ASSERT(cuMemcpyDtoDAsync(
+        reinterpret_cast<CUdeviceptr>(dst), reinterpret_cast<CUdeviceptr>(ptr), size, 0));
 }
 
 void CUDADevice::Memzero(void *dst, size_t size)
@@ -464,7 +464,7 @@ struct CUDAEventTimer : DeviceEventTimer
         return milliseconds;
     }
 };
-}
+} // namespace
 
 std::unique_ptr<DeviceEventTimer> CUDADevice::StartEventTimer(DeviceStream *stream)
 {
@@ -927,8 +927,7 @@ std::string CUDADevice::GetDirectCallablePrefix() const
     return "__direct_callable__";
 }
 
-void CUDADevice::ExecuteKernel(DeviceKernel &kernel,
-                               const DeviceKernelLaunchDesc &desc)
+void CUDADevice::ExecuteKernel(DeviceKernel &kernel, const DeviceKernelLaunchDesc &desc)
 {
     ContextScope contextScope(this);
 
@@ -1540,7 +1539,7 @@ static OptixTraversableHandle BuildOptixBVH(CUDADevice *cudaDevice,
 
     DeviceBuffer<std::byte> outputBuffer =
         useCompaction ? deviceArena->PushArray<std::byte>(sizes.outputSizeInBytes,
-                                                        OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT)
+                                                          OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT)
                       : cudaDevice->Alloc(sizes.outputSizeInBytes);
 
     uint64_t compactedSizeAddress =
@@ -1612,7 +1611,8 @@ static OptixBuildInput GetOptiXTriangleBuildInput(Arena *hostArena,
     View<CUdeviceptr> vertexBuffers = hostArena->PushArray<CUdeviceptr>(numMotionKeys);
     View<Vec3f> hostVertices = hostArena->PushArray<Vec3f>(numVertices * numMotionKeys);
 
-    DeviceBuffer<Vec3f> deviceVertices = deviceArena->PushArray<Vec3f>(numVertices * numMotionKeys);
+    DeviceBuffer<Vec3f> deviceVertices =
+        deviceArena->PushArray<Vec3f>(numVertices * numMotionKeys);
     DeviceBuffer<int> deviceIndices = deviceArena->PushArray<int>(numIndices);
 
     for (uint32_t step = 0; step < numMotionKeys; step++)
@@ -1741,7 +1741,8 @@ static OptixBuildInput GetOptiXInstanceBuildInput(CUDAArena *deviceArena,
 {
     YBI_ASSERT(hostInstances.size() > 0);
 
-    DeviceBuffer<OptixInstance> deviceInstances = deviceArena->PushArray<OptixInstance>(hostInstances.size());
+    DeviceBuffer<OptixInstance> deviceInstances =
+        deviceArena->PushArray<OptixInstance>(hostInstances.size());
     CUDA_ASSERT(cuMemcpyHtoD(
         CUdeviceptr(deviceInstances.Data()), hostInstances.data(), deviceInstances.SizeInBytes()));
 
@@ -1856,6 +1857,11 @@ void CUDADevice::StartProfiler() const
 void CUDADevice::StopProfiler() const
 {
     cudaProfilerStop();
+}
+
+DeviceKind CUDADevice::GetDeviceKind() const
+{
+    return DeviceKind::GPU;
 }
 
 #if 0

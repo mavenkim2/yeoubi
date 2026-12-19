@@ -9,9 +9,10 @@
 #include "io/usd.h"
 #include "kernel/launch/kernel_params.h"
 #include "material/lut.h"
+#include "render/integrator/megakernel_integrator.h"
+#include "render/integrator/wavefront_integrator.h"
 #include "render/render_system.h"
 #include "render/virtual_texture/manager.h"
-#include "render/wavefront_integrator.h"
 #include "scene/scene.h"
 #include <GLFW/glfw3.h>
 #include <cstdio>
@@ -26,6 +27,20 @@
 
 namespace ybi
 {
+
+static std::unique_ptr<Integrator> CreateIntegrator(Device *device)
+{
+    switch (device->GetDeviceKind())
+    {
+        case DeviceKind::CPU:
+            return std::make_unique<MegakernelIntegrator>(device);
+        case DeviceKind::GPU:
+            return std::make_unique<WavefrontIntegrator>(device);
+        default:
+            YBI_ASSERT(0);
+            return nullptr;
+    }
+}
 
 GlfwWindow::GlfwWindow(int width, int height, const char *title)
     : window(glfwCreateWindow(width, height, title, nullptr, nullptr))
@@ -151,7 +166,7 @@ InteractiveApplication::InteractiveApplication(DeviceKind kind,
     params.maxDepth = 10;
     params.imageWidth = static_cast<int>(this->windowWidth);
     params.imageHeight = static_cast<int>(this->windowHeight);
-    integrator = std::make_unique<WavefrontIntegrator>(device.get());
+    integrator = CreateIntegrator(device.get());
     kernelOutput = device->Alloc<Vec3f>(this->windowWidth * this->windowHeight);
     accumulation = device->Alloc<Vec3f>(this->windowWidth * this->windowHeight);
     params.kernelOutput = kernelOutput.Data();
@@ -552,7 +567,7 @@ OfflineApplication::OfflineApplication(DeviceKind kind,
 
     const size_t pixelCount =
         singlePixel ? 1u : static_cast<size_t>(params.imageWidth) * params.imageHeight;
-    integrator = std::make_unique<WavefrontIntegrator>(device.get());
+    integrator = CreateIntegrator(device.get());
     kernelOutput = device->Alloc<Vec3f>(pixelCount);
     accumulation = device->Alloc<Vec3f>(pixelCount);
     outputImage = device->Alloc<uint8_t>(pixelCount * 4);
