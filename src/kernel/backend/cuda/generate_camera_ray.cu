@@ -9,15 +9,23 @@ extern "C" __global__ void GenerateCameraRays(const WavefrontParams *kernelParam
                                               uint32_t numWorkItems)
 {
     const WavefrontParams &params = *kernelParams;
-    YBI_ASSERT(uint64_t(params.cameraSampleStateOffset) + numWorkItems <= params.maxNumSampleState);
-    YBI_ASSERT(params.cameraWorkOffset + numWorkItems <= uint64_t(params.outputSize.x) * params.outputSize.y);
+    YBI_ASSERT(uint64_t(params.cameraSampleStateOffset) + numWorkItems <=
+               params.maxNumSampleState);
+    YBI_ASSERT(params.cameraWorkOffset + numWorkItems <=
+               uint64_t(params.outputSize.x) * params.outputSize.y);
     const uint32_t launchIndex = blockDim.x * blockIdx.x + threadIdx.x;
     if (launchIndex >= numWorkItems)
         return;
 
-    GenerateCameraRay(params,
-                       params.cameraSampleStateOffset + launchIndex,
-                       params.cameraWorkOffset + launchIndex);
+    const KernelParams &kp = static_cast<const KernelParams &>(params);
+
+    const uint32_t sampleIndex = params.cameraSampleStateOffset + launchIndex;
+    YBI_ASSERT(sampleIndex < params.maxNumSampleState);
+    GenerateCameraRay(kp,
+                      params.sampleState,
+                      kernelParams->outputSize,
+                      sampleIndex,
+                      params.cameraWorkOffset + launchIndex);
 }
 
 } // namespace ybi

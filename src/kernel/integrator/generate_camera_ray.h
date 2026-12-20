@@ -13,8 +13,8 @@ constexpr uint32_t CAMERA_TILE_HEIGHT = 8;
 
 // Work indices cover exactly imageWidth * imageHeight pixels, including clipped edge tiles.
 YBI_CPU_GPU Vec2u CameraWorkIndexToPixel(uint64_t workIndex,
-                                        uint32_t imageWidth,
-                                        uint32_t imageHeight)
+                                         uint32_t imageWidth,
+                                         uint32_t imageHeight)
 {
     YBI_ASSERT(imageWidth > 0 && imageHeight > 0);
     YBI_ASSERT(workIndex < uint64_t(imageWidth) * imageHeight);
@@ -34,15 +34,15 @@ YBI_CPU_GPU Vec2u CameraWorkIndexToPixel(uint64_t workIndex,
 
 // Generate one camera sample into the supplied state slot. The launch must
 // complete before tracing consumes the sample count or state buffers.
-YBI_GPU void GenerateCameraRay(const WavefrontParams &params,
-                               uint32_t sampleIndex,
-                               uint64_t workIndex)
-{
-    YBI_ASSERT(sampleIndex < params.maxNumSampleState);
-    YBI_ASSERT(params.imageWidth > 0 && params.imageHeight > 0);
 
-    const WavefrontSampleState &state = params.sampleState;
-    const Vec2u pixel = CameraWorkIndexToPixel(workIndex, params.outputSize.x, params.outputSize.y);
+template <typename SampleState>
+YBI_GPU void GenerateCameraRay(const KernelParams &params,
+                               SampleState &state,
+                               Vec2u outputSize,
+                               uint32_t sampleIndex,
+                               Vec2u pixel)
+{
+    YBI_ASSERT(params.imageWidth > 0 && params.imageHeight > 0);
 
     const Vec2u raster(pixel.x + params.pixelOffsetX, pixel.y + params.pixelOffsetY);
     RNG rng = RNG::Init(raster, params.sampleOffset);
@@ -56,7 +56,7 @@ YBI_GPU void GenerateCameraRay(const WavefrontParams &params,
     RayCone rayCone{};
     rayCone.spreadAngle = atanf(2.f * tanf(0.5f * params.fovRadians) / float(params.imageHeight));
 
-    state.WritePixelIndex(sampleIndex, pixel.x + pixel.y * params.outputSize.x);
+    state.WritePixelIndex(sampleIndex, pixel.x + pixel.y * outputSize.x);
     state.WriteRNG(sampleIndex, rng);
     state.WriteRayCone(sampleIndex, rayCone);
     state.WriteRadiance(sampleIndex, Vec3f(0.f));
@@ -73,6 +73,17 @@ YBI_GPU void GenerateCameraRay(const WavefrontParams &params,
     state.WriteRayDirection(sampleIndex, rayDirection);
     state.WriteDepth(sampleIndex, 0u);
     state.WriteKernelType(sampleIndex, KERNEL_INTERSECT);
+}
+
+template <typename SampleState>
+YBI_GPU void GenerateCameraRay(const KernelParams &params,
+                               SampleState &state,
+                               Vec2u outputSize,
+                               uint32_t sampleIndex,
+                               uint64_t workIndex)
+{
+    const Vec2u pixel = CameraWorkIndexToPixel(workIndex, outputSize.x, outputSize.y);
+    GenerateCameraRay(params, state, outputSize, sampleIndex, pixel);
 }
 
 } // namespace ybi

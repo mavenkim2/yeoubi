@@ -1,11 +1,13 @@
 #pragma once
 
+#include "device/device_memory.h"
 #include "render/integrator/integrator.h"
 
 namespace ybi
 {
 
 struct Device;
+struct KernelParams;
 
 class MegakernelIntegrator : public Integrator
 {
@@ -19,6 +21,7 @@ public:
     void FinishGuidingTraining() override;
 
 private:
+    DeviceBuffer<KernelParams> kernelParamsBuffer;
 };
 
 } // namespace ybi

@@ -3,15 +3,16 @@
 #include "core/assert.h"
 #include "core/math.h"
 #include "core/platform.h"
+#include "core/string_helpers.h"
 #include "device/device.h"
-#include "kernel/launch/kernel_params.h"
 #include "display_device/display_device.h"
 #include "input/camera_controller.h"
 #include "io/usd.h"
-#include "render/progressive_state.h"
-#include "render/virtual_texture/manager.h"
+#include "kernel/launch/kernel_params.h"
 #include "material/lut.h"
+#include "render/progressive_state.h"
 #include "render/render_system.h"
+#include "render/virtual_texture/manager.h"
 #include "scene/scene.h"
 #include <cerrno>
 #include <cstdio>
@@ -156,16 +157,23 @@ int main(int argc, char **argv)
     std::string guidingExportPath;
     std::optional<Vec2u> pixel;
     bool positionalOnly = false;
+    DeviceKind deviceKind = DeviceKind::CPU;
     const auto printUsage = []() {
         std::printf(
-            "Usage: yeoubi [scene] [--path-trace | --interactive] [--spp 1..4096] [--output file.png] [--camera file.json] [--pixel X Y]\n"
+            "Usage: yeoubi [scene] [--path-trace | --interactive] [--spp 1..4096] [--device "
+            "cpu|gpu] "
+            "[--output file.png] [--camera file.json] [--pixel X Y]\n"
             "A scene path selects offline rendering; --interactive opens the window instead.\n"
             "With no scene, open a USD file from File > Open USD.\n"
-            "--spp sets offline samples (default 16). --output sets its PNG name (default render.png).\n"
+            "--spp sets offline samples (default 16).\n"
+            "--device cpu|gpu (default cpu). GPU requires CUDA.\n"
+            "--output sets its PNG name (default render.png).\n"
             "Interactive mode ignores --output.\n"
-            "--camera overrides USD cameras in either mode. Export one from the interactive File menu.\n"
+            "--camera overrides USD cameras in either mode. Export one from the interactive File "
+            "menu.\n"
             "--pixel renders one offline pixel and writes a 1x1 PNG.\n"
-            "--export-guiding file.json exports the trained guiding cells after offline rendering.\n"
+            "--export-guiding file.json exports the trained guiding cells after offline "
+            "rendering.\n"
             "Esc: toggle camera controls; WASD/QE: move; mouse: look; R: reset accumulation.\n");
     };
     const auto parsePixelCoordinate = [](const char *text, uint32_t *coordinate) {
@@ -206,6 +214,31 @@ int main(int argc, char **argv)
                 return 1;
             }
             samplesPerPixel = static_cast<uint32_t>(value);
+        }
+        else if (!positionalOnly && std::strcmp(argv[i], "--device") == 0)
+        {
+            if (i + 1 >= argc || argv[i + 1][0] == '-')
+            {
+                std::fprintf(stderr, "--device requires cpu|gpu.\n");
+                return 1;
+            }
+
+            std::string type = argv[++i];
+            ToLower(type);
+
+            if (type == "cpu")
+            {
+                deviceKind = DeviceKind::CPU;
+            }
+            else if (type == "gpu")
+            {
+                deviceKind = DeviceKind::GPU;
+            }
+            else
+            {
+                std::fprintf(stderr, "--device requires cpu|gpu.\n");
+                return 1;
+            }
         }
         else if (!positionalOnly && std::strcmp(argv[i], "--output") == 0)
         {
@@ -298,15 +331,20 @@ int main(int argc, char **argv)
         glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         {
-            InteractiveApplication app(DeviceKind::GPU, filename, cameraOverride);
+            InteractiveApplication app(deviceKind, filename, cameraOverride);
             app.Run();
         }
         glfwTerminate();
     }
     else
     {
-        OfflineApplication app(DeviceKind::GPU, filename, samplesPerPixel, outputPath,
-                               cameraOverride, pixel, guidingExportPath);
+        OfflineApplication app(deviceKind,
+                               filename,
+                               samplesPerPixel,
+                               outputPath,
+                               cameraOverride,
+                               pixel,
+                               guidingExportPath);
         app.Run();
     }
     return 0;

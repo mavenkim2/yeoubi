@@ -1,6 +1,12 @@
 #include "device/cpu_device.h"
 #include "core/allocation.h"
+#include "core/assert.h"
+#include "core/bit.h"
 #include "kernel/backend/cpu/kernel.h"
+#include "kernel/backend/cpu/types.h"
+#include "tbb/blocked_range2d.h"
+#include "tbb/parallel_for.h"
+#include <memory>
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/backend/cpu/guiding/dispatch.h"
 #undef YBI_KERNEL
@@ -16,19 +22,27 @@
 namespace ybi
 {
 
-CPUDevice::CPUDevice(bool) : totalAllocated(0), bvhTotalAllocated(0), supportsClusterBVHs(false) {}
+struct KernelEntry
+{
+    const char *name;
+    void (*function)(void **arguments);
+};
+
+CPUDevice::CPUDevice(bool) : totalAllocated(0), bvhTotalAllocated(0), supportsClusterBVHs(false)
+{
+    static const KernelEntry entries[] = {
+        {"Megakernel", DispatchKernelCPU<MegakernelParams, Megakernel>},
+    };
+
+    kernelMegakernel = std::make_unique<CPUDeviceKernel>(entries[0].function);
+}
 
 CPUDevice::~CPUDevice() = default;
 
 std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDesc &desc)
 {
-    struct KernelEntry
-    {
-        const char *name;
-        void (*function)(void **arguments);
-    };
-    static const KernelEntry entries[] = {
 #if defined(YBI_ENABLE_PATH_GUIDING)
+    static const KernelEntry entries[] = {
         {"ReturnRetiredRecordsKernel",
          DispatchKernelCPU<RadianceRecorder, ReturnRetiredRecordsKernel>},
 
@@ -101,18 +115,13 @@ std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDe
          DispatchKernelCPU<PathGuidingKdTreeParams, UpdateComponentDistancesKernel>},
         {"ApplyParallaxShiftDispatchKernel",
          DispatchKernelCPU<PathGuidingKdTreeParams, ApplyParallaxShiftDispatchKernel>},
-#endif
-        /************************************************************
-         * Megakernel
-         ************************************************************/
-        {"Megakernel", DispatchKernelCPU<KernelParams, Megakernel>},
     };
     for (const KernelEntry &entry : entries)
     {
         if (desc.entryName == entry.name)
             return std::make_unique<CPUDeviceKernel>(entry.function);
     }
-    YBI_ASSERT(false && "CPU kernel is unavailable");
+#endif
     return nullptr;
 }
 
@@ -222,7 +231,7 @@ void CPUDevice::CopyToHostAsync(void *, void *, size_t)
     YBI_ASSERT(false && "CPUDevice::CopyToHostAsync is not implemented yet");
 }
 
-void CPUDevice::CopyToDevice(void *dst, void *ptr, size_t size)
+void CPUDevice::CopyToDevice(void *dst, const void *ptr, size_t size)
 {
     if (size == 0)
         return;
@@ -256,10 +265,42 @@ void CPUDevice::MemzeroAsync(void *, size_t)
     YBI_ASSERT(false && "CPUDevice::MemzeroAsync is not implemented yet");
 }
 
-bool CPUDevice::DispatchKernel(KernelType, uint32_t, uint32_t, DeviceBuffer<std::byte>)
+bool CPUDevice::DispatchKernel(KernelType kernelType,
+                               uint32_t numWorkItems,
+                               uint32_t blockSize,
+                               DeviceBuffer<std::byte> kernelParams)
 {
     YBI_ASSERT(false && "CPUDevice::DispatchKernel is not implemented yet");
     return false;
+}
+
+bool CPUDevice::DispatchMegakernel(uint32_t width,
+                                   uint32_t height,
+                                   DeviceBuffer<KernelParams> kernelParams)
+{
+    using Range = tbb::blocked_range2d<uint32_t>;
+    const uint32_t blockWidth = 8;
+
+    tbb::parallel_for(Range(0, height, blockWidth, 0, width, blockWidth),
+                      [this, width, height, kernelParams](const Range &r) {
+                          MegakernelParams params;
+                          params.params = kernelParams.Data();
+                          params.outputSize = Vec2u(width, height);
+
+                          MegakernelParams *pointer = &params;
+
+                          for (uint32_t y = r.rows().begin(); y < r.rows().end(); ++y)
+                          {
+                              for (uint32_t x = r.cols().begin(); x < r.cols().end(); ++x)
+                              {
+                                  pointer->pixel = Vec2u(x, y);
+
+                                  kernelMegakernel->function(reinterpret_cast<void **>(&pointer));
+                              }
+                          }
+                      });
+
+    return true;
 }
 
 DeviceTexture CPUDevice::CreateTexture(const DeviceTextureInfo &)
@@ -392,7 +433,9 @@ void CPUDevice::StopProfiler() const
 
 void CPUDevice::CreatePipeline()
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::CreatePipeline is not implemented yet");
+#endif
 }
 
 void CPUDevice::DestroyPipeline()
@@ -402,8 +445,11 @@ void CPUDevice::DestroyPipeline()
 
 bool CPUDevice::CreatePipeline(MaterialBackend)
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::CreatePipeline is not implemented yet");
     return false;
+#endif
+    return true;
 }
 
 DeviceKind CPUDevice::GetDeviceKind() const

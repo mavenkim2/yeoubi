@@ -407,7 +407,7 @@ void CUDADevice::CopyToHostAsync(void *dst, void *ptr, size_t size)
     CUDA_ASSERT(cuMemcpyDtoHAsync(dst, reinterpret_cast<CUdeviceptr>(ptr), size, 0));
 }
 
-void CUDADevice::CopyToDevice(void *dst, void *ptr, size_t size)
+void CUDADevice::CopyToDevice(void *dst, const void *ptr, size_t size)
 {
     CUDA_ASSERT(cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(dst), ptr, size));
 }
@@ -725,6 +725,14 @@ bool CUDADevice::DispatchKernel(KernelType kernelType,
         return false;
 
     return true;
+}
+
+bool CUDADevice::DispatchMegakernel(uint32_t width,
+                                    uint32_t height,
+                                    DeviceBuffer<KernelParams> kernelParams)
+{
+    YBI_ASSERT(false && "CUDADevice::DispatchMegakernel is not implemented yet");
+    return false;
 }
 
 std::unique_ptr<DeviceKernel> CUDADevice::CreateDeviceKernel(const DeviceKernelDesc &desc)

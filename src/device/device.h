@@ -23,6 +23,7 @@ struct DisplayBuffer;
 struct Instance;
 class Mesh;
 struct MeshletClustersResult;
+struct KernelParams;
 
 enum class DeviceKind
 {
@@ -190,7 +191,7 @@ struct Device
     virtual std::unique_ptr<DeviceArena> CreateArena() = 0;
     static std::unique_ptr<Device> CreateDevice(DeviceKind kind,
                                                 bool createRendererPipeline = true);
-    virtual void CopyToDevice(void *dst, void *ptr, size_t size) = 0;
+    virtual void CopyToDevice(void *dst, const void *ptr, size_t size) = 0;
     virtual void CopyToDeviceAsync(void *dst, void *ptr, size_t size) = 0;
     virtual void CopyToHost(void *dst, void *ptr, size_t size) = 0;
     virtual void CopyToHostAsync(void *dst, void *ptr, size_t size) = 0;
@@ -211,6 +212,10 @@ struct Device
         return DispatchKernel(
             kernelType, numWorkItems, blockSize, kernelParams.template As<std::byte>());
     }
+
+    virtual bool DispatchMegakernel(uint32_t width,
+                                    uint32_t height,
+                                    DeviceBuffer<KernelParams> kernelParams) = 0;
 
     virtual DeviceTexture CreateTexture(const DeviceTextureInfo &info) = 0;
     virtual void DestroyTexture(DeviceTexture &texture) = 0;

@@ -18,6 +18,8 @@ struct CPUDevice : Device
     size_t bvhTotalAllocated;
     bool supportsClusterBVHs;
 
+    std::unique_ptr<CPUDeviceKernel> kernelMegakernel;
+
     explicit CPUDevice(bool createRendererPipeline = true);
     ~CPUDevice() override;
     void WaitIdle() override;
@@ -39,7 +41,7 @@ struct CPUDevice : Device
     std::unique_ptr<DeviceArena> CreateArena() override;
     void CopyToHost(void *dst, void *ptr, size_t size) override;
     void CopyToHostAsync(void *dst, void *ptr, size_t size) override;
-    void CopyToDevice(void *dst, void *ptr, size_t size) override;
+    void CopyToDevice(void *dst, const void *ptr, size_t size) override;
     void CopyToDeviceAsync(void *dst, void *ptr, size_t size) override;
     void CopyDeviceToDeviceAsync(void *dst, void *ptr, size_t size) override;
     void Memzero(void *dst, size_t size) override;
@@ -49,6 +51,9 @@ struct CPUDevice : Device
                         uint32_t numWorkItems,
                         uint32_t blockSize,
                         DeviceBuffer<std::byte> kernelParams) override;
+    bool DispatchMegakernel(uint32_t width,
+                            uint32_t height,
+                            DeviceBuffer<KernelParams> kernelParams) override;
 
     DeviceTexture CreateTexture(const DeviceTextureInfo &info) override;
     void DestroyTexture(DeviceTexture &texture) override;

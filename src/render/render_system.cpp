@@ -1106,7 +1106,10 @@ void GeometryManager::Update(Device *device,
         }
     }
 
-    BuildTLAS(device, deviceArena, container, rootScene, objectToBVHIndex);
+    if (rootScene->instances.size())
+    {
+        BuildTLAS(device, deviceArena, container, rootScene, objectToBVHIndex);
+    }
 
     // Upload primvars
     if (primvarOffset)
