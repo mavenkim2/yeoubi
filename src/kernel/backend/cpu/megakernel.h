@@ -24,9 +24,18 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
 
 #ifdef YBI_ENABLE_OPENVDB
     state.WriteT(sampleIndex, FLOAT_INFINITY);
+
     for (uint32_t depth = 0; depth < kernelParams.maxDepth; depth++)
     {
-        VolumeRendering(kernelParams, &state, sampleIndex);
+        bool intersectVolumes = VolumeRendering(kernelParams, &state, sampleIndex);
+
+        if (!intersectVolumes)
+        {
+            // TODO: stop hardcoding this
+            const Vec3f sky(0.03f, 0.07f, 0.23f);
+            state.WriteRadiance(sampleIndex, state.ReadThroughput(sampleIndex) * sky);
+            break;
+        }
     }
 #endif
 

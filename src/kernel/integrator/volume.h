@@ -36,8 +36,9 @@ YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u)
 }
 
 // TODO: only works on CPU currently
+// NOTE: returns false if ray does not intersect the AABB over all volumes, true otherwise
 template <typename SampleState>
-YBI_GPU void
+YBI_GPU bool
 VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
 {
     const DeviceVolume &volume = params.scene.volume;
@@ -56,16 +57,24 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     VolumeIterator iterator(volume.grid, volume.nodes, volume.boundsMin, volume.boundsMax);
 
     if (!iterator.Init(rayOrigin, rayDirection, currentT))
-        return;
+        return false;
 
-    for (int steps = 0; steps < 128; steps++)
+    bool escaped = true;
+    do
     {
         float majorant = iterator.GetMajorant();
         float endT = iterator.GetEndT();
 
+        if (majorant <= 0.f)
+        {
+            continue;
+        }
+
         float u = rng.Uniform();
 
         float cellT = 0.f;
+
+        bool scatter = false;
         for (;;)
         {
             // Sample distance
@@ -78,18 +87,22 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             float density = iterator.GetDensity(newT);
             float scatterProb = density / majorant;
 
+            u = rng.Uniform();
+
             if (u < scatterProb)
             {
                 // Scatter
                 u /= scatterProb;
 
                 // Sample new ray direction based on phase function
+                // TODO: stop hardcoding this
                 const float g = .877;
                 const Vec3f newRayDirection =
                     SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
 
-                // TODO: write position
+                sampleState->WriteRayOrigin(sampleIndex, iterator.GetGlobalRayPosition(newT));
                 sampleState->WriteRayDirection(sampleIndex, newRayDirection);
+                scatter = true;
 
                 break;
             }
@@ -101,13 +114,15 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             }
         }
 
-        if (!iterator.Next())
+        if (scatter)
         {
+            escaped = false;
             break;
         }
-    }
+    } while (iterator.Next());
 
     sampleState->WriteRNG(sampleIndex, rng);
+    return !escaped;
 }
 
 } // namespace ybi
