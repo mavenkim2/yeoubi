@@ -27,15 +27,30 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
 
     for (uint32_t depth = 0; depth < kernelParams.maxDepth; depth++)
     {
+        const Vec3f rayDirection = state.ReadRayDirection(sampleIndex);
         bool intersectVolumes = VolumeRendering(kernelParams, &state, sampleIndex);
 
         if (!intersectVolumes)
         {
             // TODO: stop hardcoding this
             const Vec3f sky(0.03f, 0.07f, 0.23f);
-            state.WriteRadiance(sampleIndex, state.ReadThroughput(sampleIndex) * sky);
+            Vec3f radiance = state.ReadRadiance(sampleIndex);
+            radiance += state.ReadThroughput(sampleIndex) * sky;
+            state.WriteRadiance(sampleIndex, radiance);
             break;
         }
+
+        // TODO: move this volume NEE out and stop hardcoding
+        const Vec3f sunDirection = Normalize(Vec3f(0.5826f, 0.7660f, 0.2717f));
+        const Vec3f sunRadiance(2.6f, 2.5f, 2.3f);
+
+        float Tr = RatioTracking(kernelParams, &state, sunDirection, FLOAT_INFINITY, sampleIndex);
+        // TODO: don't hardcode g
+        float phase = HenyeyGreenstein(Dot(-rayDirection, sunDirection), .877);
+
+        Vec3f radiance = state.ReadRadiance(sampleIndex);
+        radiance += phase * Tr * sunRadiance * state.ReadThroughput(sampleIndex);
+        state.WriteRadiance(sampleIndex, radiance);
     }
 #endif
 

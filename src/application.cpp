@@ -169,6 +169,7 @@ Application::Application(DeviceKind kind) : device(Device::CreateDevice(kind, fa
 
 // TODO: stop hardcoding width height
 InteractiveApplication::InteractiveApplication(DeviceKind kind,
+                                               int maxDepth,
                                                const std::string &initialScenePath,
                                                std::optional<CameraJson> cameraOverride,
                                                size_t windowWidth,
@@ -182,7 +183,7 @@ InteractiveApplication::InteractiveApplication(DeviceKind kind,
       cameraOverride(std::move(cameraOverride))
 {
     params.samplesPerPixel = 1;
-    params.maxDepth = 10;
+    params.maxDepth = maxDepth;
     params.imageWidth = static_cast<int>(this->windowWidth);
     params.imageHeight = static_cast<int>(this->windowHeight);
     integrator = CreateIntegrator(device.get());
@@ -519,6 +520,7 @@ void InteractiveApplication::Run()
 OfflineApplication::OfflineApplication(DeviceKind kind,
                                        const std::string &filePath,
                                        uint32_t sampleCount,
+                                       int maxDepth,
                                        const std::string &outputPath,
                                        std::optional<CameraJson> cameraOverride,
                                        std::optional<Vec2u> pixel,
@@ -565,7 +567,7 @@ OfflineApplication::OfflineApplication(DeviceKind kind,
     }
 
     session->PopulateKernelParams(params);
-    params.maxDepth = 10;
+    params.maxDepth = maxDepth;
     params.samplesPerPixel = 1;
     if (pixel)
     {

@@ -10,6 +10,13 @@
 namespace ybi
 {
 
+YBI_GPU float HenyeyGreenstein(float cosTheta, float g)
+{
+    float denom = 1.f + Sqr(g) + 2.f * g * cosTheta;
+
+    return (1.f - Sqr(g)) / (4.f * YBI_PI * denom * Sqrt(denom));
+}
+
 YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u)
 {
     float cosTheta;
@@ -123,6 +130,63 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
 
     sampleState->WriteRNG(sampleIndex, rng);
     return !escaped;
+}
+
+template <typename SampleState>
+YBI_GPU float RatioTracking(const KernelParams &params,
+                            SampleState *sampleState,
+                            Vec3f rayDirection,
+                            float lightT,
+                            uint32_t sampleIndex)
+{
+    const DeviceVolume &volume = params.scene.volume;
+
+    const Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
+    RNG rng = sampleState->ReadRNG(sampleIndex);
+
+    VolumeIterator iterator(volume.grid, volume.nodes, volume.boundsMin, volume.boundsMax);
+    if (!iterator.Init(rayOrigin, rayDirection, lightT))
+        return 1.f;
+
+    float transmittance = 1.f;
+
+    do
+    {
+        float majorant = iterator.GetMajorant();
+        float endT = iterator.GetEndT();
+
+        if (majorant <= 0.f)
+        {
+            continue;
+        }
+
+        float cellT = 0.f;
+
+        for (;;)
+        {
+            float u = rng.Uniform();
+            cellT += logf(1 - u) / -majorant;
+
+            if (cellT >= endT)
+            {
+                break;
+            }
+
+            float density = iterator.GetDensity(cellT);
+
+            transmittance *= 1.f - density / majorant;
+
+            if (transmittance == 0.f)
+                break;
+        }
+
+        if (transmittance == 0.f)
+            break;
+
+    } while (iterator.Next());
+
+    sampleState->WriteRNG(sampleIndex, rng);
+    return transmittance;
 }
 
 } // namespace ybi

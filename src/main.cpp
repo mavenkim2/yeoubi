@@ -15,6 +15,7 @@
 #include "render/virtual_texture/manager.h"
 #include "scene/scene.h"
 #include <cerrno>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,6 +39,7 @@ int main(int argc, char **argv)
     bool pathTrace = false;
     bool interactive = false;
     uint32_t samplesPerPixel = 0;
+    int maxDepth = 10;
     std::string filename;
     std::string outputPath = "render.png";
     std::string cameraPath;
@@ -47,12 +49,13 @@ int main(int argc, char **argv)
     DeviceKind deviceKind = DeviceKind::CPU;
     const auto printUsage = []() {
         std::printf(
-            "Usage: yeoubi [scene] [--path-trace | --interactive] [--spp 1..4096] [--device "
-            "cpu|gpu] "
+            "Usage: yeoubi [scene] [--path-trace | --interactive] [--spp 1..4096] "
+            "[--max-depth N] [--device cpu|gpu] "
             "[--output file.png] [--camera file.json] [--pixel X Y]\n"
             "A scene path selects offline rendering; --interactive opens the window instead.\n"
             "With no scene, open a USD file from File > Open USD.\n"
             "--spp sets offline samples (default 16).\n"
+            "--max-depth sets the maximum path depth in either mode (positive integer, default 10).\n"
             "--device cpu|gpu (default cpu). GPU requires CUDA.\n"
             "--output sets its PNG name (default render.png).\n"
             "Interactive mode ignores --output.\n"
@@ -101,6 +104,17 @@ int main(int argc, char **argv)
                 return 1;
             }
             samplesPerPixel = static_cast<uint32_t>(value);
+        }
+        else if (!positionalOnly && std::strcmp(argv[i], "--max-depth") == 0)
+        {
+            const char *text = i + 1 < argc ? argv[++i] : "";
+            const char *end = text + std::strlen(text);
+            const auto result = std::from_chars(text, end, maxDepth);
+            if (result.ec != std::errc{} || result.ptr != end || maxDepth < 1)
+            {
+                std::fprintf(stderr, "--max-depth requires a positive integer.\n");
+                return 1;
+            }
         }
         else if (!positionalOnly && std::strcmp(argv[i], "--device") == 0)
         {
@@ -218,7 +232,7 @@ int main(int argc, char **argv)
         glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         {
-            InteractiveApplication app(deviceKind, filename, cameraOverride);
+            InteractiveApplication app(deviceKind, maxDepth, filename, cameraOverride);
             app.Run();
         }
         glfwTerminate();
@@ -228,6 +242,7 @@ int main(int argc, char **argv)
         OfflineApplication app(deviceKind,
                                filename,
                                samplesPerPixel,
+                               maxDepth,
                                outputPath,
                                cameraOverride,
                                pixel,

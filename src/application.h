@@ -110,6 +110,7 @@ private:
 
 public:
     InteractiveApplication(DeviceKind kind,
+                           int maxDepth,
                            const std::string &initialScenePath = {},
                            std::optional<CameraJson> cameraOverride = {},
                            size_t windowWidth = 1920,
@@ -143,6 +144,7 @@ public:
     OfflineApplication(DeviceKind kind,
                        const std::string &filePath,
                        uint32_t sampleCount,
+                       int maxDepth,
                        const std::string &outputPath,
                        std::optional<CameraJson> cameraOverride = {},
                        std::optional<Vec2u> pixel = {},
