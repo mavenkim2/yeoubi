@@ -32,10 +32,8 @@ struct CPUDevice : Device
     DeviceExternalSemaphore ImportExternalSemaphore(const DisplaySemaphore &semaphore) override;
     void FreeExternalSemaphore(DeviceExternalSemaphore &semaphore) override;
     void SignalExternalSemaphore(DeviceExternalSemaphore &semaphore) override;
-    BVHHandle
-    BuildTriangleBVH(DeviceArena *deviceArena, DataContainer *container, Mesh &mesh) override;
-    BVHHandle BuildInstancesBVH(DeviceArena *deviceArena,
-                                const Array<Instance> &instances,
+    BVHHandle BuildTriangleBVH(DataContainer *container, Mesh &mesh) override;
+    BVHHandle BuildInstancesBVH(const Array<Instance> &instances,
                                 DataContainer *container,
                                 const Array<int> &objectToBVHIndex) override;
     std::unique_ptr<DeviceArena> CreateArena() override;
@@ -85,8 +83,7 @@ struct CPUDevice : Device
 
     // CLAS BVHs
     bool SupportsClusterBVHs() const override;
-    BVHHandle BuildClusterBVH(DeviceArena *deviceArena,
-                              DataContainer *container,
+    BVHHandle BuildClusterBVH(DataContainer *container,
                               const Mesh &mesh,
                               const MeshletClustersResult &clusterResult) override;
     size_t GetBVHAllocationSize() const override;

@@ -197,16 +197,14 @@ void CPUDevice::SignalExternalSemaphore(DeviceExternalSemaphore &)
     YBI_ASSERT(false && "CPUDevice::SignalExternalSemaphore is not implemented yet");
 }
 
-BVHHandle CPUDevice::BuildTriangleBVH(DeviceArena *, DataContainer *, Mesh &)
+BVHHandle CPUDevice::BuildTriangleBVH(DataContainer *, Mesh &)
 {
     YBI_ASSERT(false && "CPUDevice::BuildTriangleBVH is not implemented yet");
     return {};
 }
 
-BVHHandle CPUDevice::BuildInstancesBVH(DeviceArena *,
-                                       const Array<Instance> &,
-                                       DataContainer *,
-                                       const Array<int> &)
+BVHHandle
+CPUDevice::BuildInstancesBVH(const Array<Instance> &, DataContainer *, const Array<int> &)
 {
     YBI_ASSERT(false && "CPUDevice::BuildInstancesBVH is not implemented yet");
     return {};
@@ -406,10 +404,7 @@ bool CPUDevice::SupportsClusterBVHs() const
     return false;
 }
 
-BVHHandle CPUDevice::BuildClusterBVH(DeviceArena *,
-                                     DataContainer *,
-                                     const Mesh &,
-                                     const MeshletClustersResult &)
+BVHHandle CPUDevice::BuildClusterBVH(DataContainer *, const Mesh &, const MeshletClustersResult &)
 {
     YBI_ASSERT(false && "CPUDevice::BuildClusterBVH is not implemented yet");
     return {};

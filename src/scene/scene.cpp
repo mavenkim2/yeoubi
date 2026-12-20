@@ -310,7 +310,7 @@ const Array<int> &Attributes::GetIndices(size_t index) const
 // Data Container
 // -----------------------------------------------------------------------------
 
-void DataContainer::Init(Device *device, DeviceArena *deviceArena)
+void DataContainer::Init(Device *device)
 {
     // Initialize naive rectangle defined such that normal is -Z
     Array<Vec3f> rectPositions;
@@ -339,7 +339,7 @@ void DataContainer::Init(Device *device, DeviceArena *deviceArena)
     mesh.SetPositionsHandle(positionsHandle);
     mesh.SetIndicesHandle(indicesHandle);
 
-    defaultRectBVH = device->BuildTriangleBVH(deviceArena, this, mesh);
+    defaultRectBVH = device->BuildTriangleBVH(this, mesh);
 }
 
 Array<BVH> &DataContainer::GetBVHs(GeometryType type)

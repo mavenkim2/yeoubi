@@ -140,7 +140,6 @@ RenderSystem::RenderSystem(Device *device,
                            VirtualTextureManager *virtualTextureManager)
     : device(device), displayDevice(displayDevice), dataContainer(container), rootScene(rootScene)
 {
-    deviceArena = device->CreateArena();
     materialManager.virtualTextureManager = virtualTextureManager;
 }
 
@@ -150,7 +149,7 @@ void RenderSystem::Update(SceneImportContext *context)
     YBI_ASSERT(rootScene);
 
     materialManager.Update(device, displayDevice, dataContainer, &deviceScene, context);
-    geometryManager.Update(device, deviceArena.get(), dataContainer, rootScene, &deviceScene);
+    geometryManager.Update(device, dataContainer, rootScene, &deviceScene);
     UpdateEnvmapLights();
 }
 
@@ -392,24 +391,20 @@ static void UploadEncodedNormalBuffers(Device *device,
 }
 
 static void BuildTLAS(Device *device,
-                      DeviceArena *deviceArena,
                       DataContainer *container,
                       const Scene *rootScene,
                       const Array<int> &objectToBVHIndex)
 {
     YBI_ASSERT(device);
-    YBI_ASSERT(deviceArena);
     YBI_ASSERT(container);
     YBI_ASSERT(rootScene);
 
     // TODO: supports 2+ level scenes
     container->GetBVHs(GeometryType::Scene)
-        .EmplaceBack(device->BuildInstancesBVH(
-            deviceArena, rootScene->instances, container, objectToBVHIndex));
+        .EmplaceBack(device->BuildInstancesBVH(rootScene->instances, container, objectToBVHIndex));
 }
 
 void GeometryManager::BuildTriangleMeshBVHsAndUpload(Device *device,
-                                                     DeviceArena *deviceArena,
                                                      DataContainer *container,
                                                      DeviceScene *deviceScene,
                                                      const Array<BufferHandle> &meshHandles,
@@ -553,7 +548,7 @@ void GeometryManager::BuildTriangleMeshBVHsAndUpload(Device *device,
         }
         else
         {
-            bvhs.EmplaceBack(device->BuildTriangleBVH(deviceArena, container, mesh));
+            bvhs.EmplaceBack(device->BuildTriangleBVH(container, mesh));
             objectBVHIndices[meshIndex] = static_cast<int>(bvhs.size() - 1);
         }
     }
@@ -588,7 +583,6 @@ void GeometryManager::BuildTriangleMeshBVHsAndUpload(Device *device,
 }
 
 void GeometryManager::BuildClusterMeshBVHsAndUpload(Device *device,
-                                                    DeviceArena *deviceArena,
                                                     DataContainer *container,
                                                     DeviceScene *deviceScene,
                                                     const Array<BufferHandle> &meshHandles,
@@ -774,7 +768,7 @@ void GeometryManager::BuildClusterMeshBVHsAndUpload(Device *device,
         {
             const MeshletClustersResult &result = clusterResults[handleIndex];
             YBI_ASSERT(result.meshlets.size());
-            bvhs.EmplaceBack(device->BuildClusterBVH(deviceArena, container, mesh, result));
+            bvhs.EmplaceBack(device->BuildClusterBVH(container, mesh, result));
             objectBVHIndices[meshIndex] = static_cast<int>(bvhs.size() - 1);
         }
     }
@@ -794,7 +788,6 @@ void GeometryManager::BuildClusterMeshBVHsAndUpload(Device *device,
 }
 
 void GeometryManager::Update(Device *device,
-                             DeviceArena *deviceArena,
                              DataContainer *container,
                              Scene *rootScene,
                              DeviceScene *deviceScene)
@@ -1073,23 +1066,13 @@ void GeometryManager::Update(Device *device,
 
     if (clusterMeshHandles.size())
     {
-        BuildClusterMeshBVHsAndUpload(device,
-                                      deviceArena,
-                                      container,
-                                      deviceScene,
-                                      clusterMeshHandles,
-                                      objects,
-                                      objectToBVHIndex);
+        BuildClusterMeshBVHsAndUpload(
+            device, container, deviceScene, clusterMeshHandles, objects, objectToBVHIndex);
     }
     if (triangleMeshHandles.size())
     {
-        BuildTriangleMeshBVHsAndUpload(device,
-                                       deviceArena,
-                                       container,
-                                       deviceScene,
-                                       triangleMeshHandles,
-                                       objects,
-                                       objectToBVHIndex);
+        BuildTriangleMeshBVHsAndUpload(
+            device, container, deviceScene, triangleMeshHandles, objects, objectToBVHIndex);
     }
 
     if (container->rectLights.size())
@@ -1108,7 +1091,7 @@ void GeometryManager::Update(Device *device,
 
     if (rootScene->instances.size())
     {
-        BuildTLAS(device, deviceArena, container, rootScene, objectToBVHIndex);
+        BuildTLAS(device, container, rootScene, objectToBVHIndex);
     }
 
     // Upload primvars

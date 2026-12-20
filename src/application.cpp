@@ -113,8 +113,7 @@ bool SceneSession::Load(std::string *error, bool validateUsdCamera)
         }
     }
 
-    containerDeviceArena = device->CreateArena();
-    container->Init(device, containerDeviceArena.get());
+    container->Init(device);
     textures = std::make_unique<VirtualTextureManager>(*arena, device, displayDevice);
 
     // TODO: this needs to be removed now

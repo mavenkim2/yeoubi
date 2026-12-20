@@ -1,10 +1,10 @@
 #include "core/arena.h"
 #include "device/device_memory.h"
 #include "device/device_texture.h"
-#include "render/virtual_texture/manager.h"
 #include "kernel/scene.h"
 #include "material/material.h"
 #include "material/material_compilation.h"
+#include "render/virtual_texture/manager.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -13,7 +13,6 @@
 namespace ybi
 {
 
-class DeviceArena;
 class VirtualTextureManager;
 
 struct BufferHandle;
@@ -27,24 +26,19 @@ struct Scene;
 struct GeometryManager
 {
     void BuildClusterMeshBVHsAndUpload(Device *device,
-                                       DeviceArena *deviceArena,
                                        DataContainer *container,
                                        DeviceScene *deviceScene,
                                        const Array<BufferHandle> &meshHandles,
                                        Array<Object> &objects,
                                        Array<int> &objectBVHIndices);
     void BuildTriangleMeshBVHsAndUpload(Device *device,
-                                        DeviceArena *deviceArena,
                                         DataContainer *container,
                                         DeviceScene *deviceScene,
                                         const Array<BufferHandle> &meshHandles,
                                         Array<Object> &objects,
                                         Array<int> &objectBVHIndices);
-    void Update(Device *device,
-                DeviceArena *deviceArena,
-                DataContainer *container,
-                Scene *rootScene,
-                DeviceScene *deviceScene);
+    void
+    Update(Device *device, DataContainer *container, Scene *rootScene, DeviceScene *deviceScene);
 };
 
 struct AttributeManager
@@ -95,7 +89,6 @@ struct RenderSystem
 
     Device *device;
     DisplayDevice *displayDevice;
-    std::unique_ptr<DeviceArena> deviceArena;
 
     // Data managers
     GeometryManager geometryManager;

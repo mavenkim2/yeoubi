@@ -5,11 +5,11 @@
 #include "core/hash.h"
 #include "core/matrix4x4.h"
 #include "device/device_memory.h"
-#include "scene/bvh.h"
-#include "scene/light/envmap.h"
 #include "kernel/scene.h"
 #include "material/material.h"
 #include "material/openpbr_parameters.h"
+#include "scene/bvh.h"
+#include "scene/light/envmap.h"
 #include <array>
 #include <cstring>
 #include <functional>
@@ -310,7 +310,7 @@ struct DataContainer
     BufferHandle defaultRectHandle;
     BVH defaultRectBVH;
 
-    void Init(Device *device, DeviceArena *deviceArena);
+    void Init(Device *device);
     Array<BVH> &GetBVHs(GeometryType type);
     const Array<Vec3f> &GetMeshPositions(const Mesh &mesh) const;
     const Array<Vec3f> &GetMeshNormals(const Mesh &mesh) const;

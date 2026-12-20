@@ -16,7 +16,6 @@ namespace ybi
 
 class Arena;
 class CameraController;
-class DeviceArena;
 class DeviceKernel;
 class VirtualTextureManager;
 class Integrator;
@@ -59,7 +58,6 @@ struct SceneSession
     DeviceTexture dielectricAverage;
     std::unique_ptr<Arena> arena = std::make_unique<Arena>();
     std::unique_ptr<DataContainer> container;
-    std::unique_ptr<DeviceArena> containerDeviceArena;
     std::unique_ptr<VirtualTextureManager> textures;
     std::unique_ptr<RenderSystem> renderSystem;
     Scene *scene = nullptr;

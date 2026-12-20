@@ -182,10 +182,8 @@ struct Device
     virtual DeviceExternalSemaphore ImportExternalSemaphore(const DisplaySemaphore &semaphore) = 0;
     virtual void FreeExternalSemaphore(DeviceExternalSemaphore &semaphore) = 0;
     virtual void SignalExternalSemaphore(DeviceExternalSemaphore &semaphore) = 0;
-    virtual BVHHandle
-    BuildTriangleBVH(DeviceArena *deviceArena, DataContainer *container, Mesh &mesh) = 0;
-    virtual BVHHandle BuildInstancesBVH(DeviceArena *deviceArena,
-                                        const Array<Instance> &instances,
+    virtual BVHHandle BuildTriangleBVH(DataContainer *container, Mesh &mesh) = 0;
+    virtual BVHHandle BuildInstancesBVH(const Array<Instance> &instances,
                                         DataContainer *container,
                                         const Array<int> &objectToBVHIndex) = 0;
     virtual std::unique_ptr<DeviceArena> CreateArena() = 0;
@@ -247,8 +245,7 @@ struct Device
     virtual void ExecuteKernel(DeviceKernel &kernel, const DeviceKernelLaunchDesc &desc) = 0;
 
     virtual bool SupportsClusterBVHs() const = 0;
-    virtual BVHHandle BuildClusterBVH(DeviceArena *deviceArena,
-                                      DataContainer *container,
+    virtual BVHHandle BuildClusterBVH(DataContainer *container,
                                       const Mesh &mesh,
                                       const MeshletClustersResult &clusterResult) = 0;
 

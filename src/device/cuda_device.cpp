@@ -209,7 +209,7 @@ CUDADevice::ContextScope::~ContextScope()
 
 CUDADevice::CUDADevice(bool createRendererPipeline)
     : device(0), cudaContext(nullptr), optixDeviceContext(nullptr), totalAllocated(0),
-      bvhTotalAllocated(0)
+      bvhTotalAllocated(0), bvhArena(std::make_unique<CUDAArena>())
 {
     CUDA_ASSERT(cuInit(0));
     CUDA_ASSERT(cuDeviceGet(&device, 0));
@@ -1762,14 +1762,13 @@ static OptixBuildInput GetOptiXInstanceBuildInput(CUDAArena *deviceArena,
     return input;
 }
 
-BVHHandle
-CUDADevice::BuildTriangleBVH(DeviceArena *deviceArena, DataContainer *container, Mesh &mesh)
+BVHHandle CUDADevice::BuildTriangleBVH(DataContainer *container, Mesh &mesh)
 {
     ContextScope contextScope(this);
     ScratchArena scratch;
 
-    DeviceArena::Scope scope(deviceArena);
-    CUDAArena *cudaArena = reinterpret_cast<CUDAArena *>(deviceArena);
+    CUDAArena::Scope scope(bvhArena.get());
+    CUDAArena *cudaArena = bvhArena.get();
 
     const uint32_t numMotionKeys = 1;
     OptixAccelBuildOptions options = GetDefaultBuildOptions(numMotionKeys);
@@ -1781,8 +1780,7 @@ CUDADevice::BuildTriangleBVH(DeviceArena *deviceArena, DataContainer *container,
     return BVHHandle(handle);
 }
 
-BVHHandle CUDADevice::BuildInstancesBVH(DeviceArena *deviceArena,
-                                        const Array<Instance> &instances,
+BVHHandle CUDADevice::BuildInstancesBVH(const Array<Instance> &instances,
                                         DataContainer *container,
                                         const Array<int> &objectToBVHIndex)
 {
@@ -1790,8 +1788,8 @@ BVHHandle CUDADevice::BuildInstancesBVH(DeviceArena *deviceArena,
     ContextScope contextScope(this);
     ScratchArena scratch;
 
-    DeviceArena::Scope scope(deviceArena);
-    CUDAArena *cudaArena = reinterpret_cast<CUDAArena *>(deviceArena);
+    CUDAArena::Scope scope(bvhArena.get());
+    CUDAArena *cudaArena = bvhArena.get();
 
     View<OptixInstance> sceneInstances = scratch.arena->PushArray<OptixInstance>(instances.size());
 
@@ -1830,12 +1828,10 @@ BVHHandle CUDADevice::BuildInstancesBVH(DeviceArena *deviceArena,
     return BVHHandle(sceneHandle);
 }
 
-BVHHandle CUDADevice::BuildClusterBVH(DeviceArena *deviceArena,
-                                      DataContainer *container,
+BVHHandle CUDADevice::BuildClusterBVH(DataContainer *container,
                                       const Mesh &mesh,
                                       const MeshletClustersResult &clusterResult)
 {
-    (void)deviceArena;
 #if (OPTIX_VERSION >= 90000)
     YBI_ASSERT(SupportsClusterBVHs());
 
