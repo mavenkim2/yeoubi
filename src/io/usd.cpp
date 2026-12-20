@@ -1860,6 +1860,7 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
     }
 #endif
 
+#ifdef YBI_ENABLE_OPENVDB
     // Get all volumes
     for (size_t sceneIndex = 0; sceneIndex < traversalDatas.size(); sceneIndex++)
     {
@@ -1867,9 +1868,12 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
         USDPrimTraversalData &data = traversalDatas[sceneIndex];
         for (pxr::UsdPrim vol : data.volumes)
         {
-            ProcessVolume(vol);
+            YBI_ASSERT(container->volumes.empty());
+            container->volumes.emplace_back();
+            ProcessVolume(container->volumes[0], vol);
         }
     }
+#endif
 
     // Get all materials
     for (size_t sceneIndex = 0; sceneIndex < traversalDatas.size(); sceneIndex++)

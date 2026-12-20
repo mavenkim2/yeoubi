@@ -82,6 +82,17 @@ bool SceneSession::Load(std::string *error, bool validateUsdCamera)
         return false;
     }
 
+    AffineTransform renderFromCamera;
+    Matrix4x4 cameraFromRaster;
+    if (validateUsdCamera && (!container->camera.cameraFromWorld.TryInverse(&renderFromCamera) ||
+                              !container->camera.rasterFromCamera.TryInverse(&cameraFromRaster)))
+    {
+        *error = "The USD camera is invalid.";
+        return false;
+    }
+
+    renderSystem = std::make_unique<RenderSystem>(device, displayDevice, container.get(), scene);
+
     for (EnvmapLight &light : container->envmapLights)
     {
         if (!LoadEnvmap(light, error))
@@ -114,6 +125,11 @@ bool SceneSession::Load(std::string *error, bool validateUsdCamera)
     }
 
     container->Init(device);
+
+    // TODO: make this optional
+
+    // DISABLE VT
+#if 0
     textures = std::make_unique<VirtualTextureManager>(*arena, device, displayDevice);
 
     // TODO: this needs to be removed now
@@ -124,25 +140,29 @@ bool SceneSession::Load(std::string *error, bool validateUsdCamera)
         material.udimTableOffset = handle.udimTableOffset;
         material.valid = material.udimBase != 0u;
     }
-    renderSystem = std::make_unique<RenderSystem>(
-        device, displayDevice, container.get(), scene, textures.get());
+#endif
     renderSystem->Update(&importContext);
+    // DISABLE VT
+#if 0
     textures->Finalize();
+#endif
 
-    if (container->GetBVHs(GeometryType::Scene).size() != 1)
+    if (!container->GetBVHs(GeometryType::Scene).size() && !renderSystem->deviceScene.volume.grid)
     {
-        *error = "The USD stage has no renderable scene.";
+        *error = "The USD stage has no renderable geometry or volumes.";
         return false;
     }
-    AffineTransform renderFromCamera;
-    Matrix4x4 cameraFromRaster;
-    if (validateUsdCamera && (!container->camera.cameraFromWorld.TryInverse(&renderFromCamera) ||
-                              !container->camera.rasterFromCamera.TryInverse(&cameraFromRaster)))
-    {
-        *error = "The USD camera is invalid.";
-        return false;
-    }
+
     return true;
+}
+
+void SceneSession::PopulateKernelParams(KernelParams &params)
+{
+    const auto &bvhs = container->GetBVHs(GeometryType::Scene);
+    params.bvhHandle = bvhs.size() ? bvhs[0].handle.handle : 0;
+    params.scene = renderSystem->deviceScene;
+    params.opaqueDielectricEnergyComplementTexture = dielectricEnergy.textureObject;
+    params.opaqueDielectricAverageEnergyComplementTexture = dielectricAverage.textureObject;
 }
 
 Application::Application(DeviceKind kind) : device(Device::CreateDevice(kind, false)) {}
@@ -268,11 +288,7 @@ void InteractiveApplication::CreateCamera()
     params.fovRadians =
         cameraOverride ? cameraOverride->verticalFovRadians : camera.verticalFovRadians;
     params.lensRadius = cameraOverride ? cameraOverride->lensRadius : 0.f;
-    params.bvhHandle = session->container->GetBVHs(GeometryType::Scene)[0].handle.handle;
-    params.scene = session->renderSystem->deviceScene;
-    params.opaqueDielectricEnergyComplementTexture = session->dielectricEnergy.textureObject;
-    params.opaqueDielectricAverageEnergyComplementTexture =
-        session->dielectricAverage.textureObject;
+    session->PopulateKernelParams(params);
     params.sampleOffset = 0;
     params.accumulatedSamples = 0;
     progressiveState = ProgressiveState{};
@@ -306,11 +322,7 @@ void InteractiveApplication::SwitchCamera(size_t cameraIndex)
     params.cameraFromRaster = cameraFromRaster;
     params.fovRadians = camera.verticalFovRadians;
     params.lensRadius = 0.f;
-    params.bvhHandle = session->container->GetBVHs(GeometryType::Scene)[0].handle.handle;
-    params.scene = session->renderSystem->deviceScene;
-    params.opaqueDielectricEnergyComplementTexture = session->dielectricEnergy.textureObject;
-    params.opaqueDielectricAverageEnergyComplementTexture =
-        session->dielectricAverage.textureObject;
+    session->PopulateKernelParams(params);
     params.sampleOffset = 0;
     params.accumulatedSamples = 0;
     progressiveState = ProgressiveState{};
@@ -551,11 +563,8 @@ OfflineApplication::OfflineApplication(DeviceKind kind,
         params.imageWidth = camera.width;
         params.imageHeight = camera.height;
     }
-    params.bvhHandle = session->container->GetBVHs(GeometryType::Scene)[0].handle.handle;
-    params.scene = session->renderSystem->deviceScene;
-    params.opaqueDielectricEnergyComplementTexture = session->dielectricEnergy.textureObject;
-    params.opaqueDielectricAverageEnergyComplementTexture =
-        session->dielectricAverage.textureObject;
+
+    session->PopulateKernelParams(params);
     params.maxDepth = 10;
     params.samplesPerPixel = 1;
     if (pixel)
@@ -594,10 +603,13 @@ void OfflineApplication::Run()
     const int outputHeight = singlePixel ? 1 : params.imageHeight;
     for (uint32_t sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++)
     {
+        // DISABLE VT
+#if 0
         session->textures->UpdateParams(&params);
         device->StartProfiler();
         session->textures->UpdateSync(&params);
         device->StopProfiler();
+#endif
 
         params.sampleOffset = sampleIndex;
         params.accumulatedSamples = sampleIndex;
@@ -611,6 +623,8 @@ void OfflineApplication::Run()
             std::exit(EXIT_FAILURE);
         }
 
+        // TODO IMPORTANT: add this back
+#if 0
         KernelParams accumulationParams = params;
         accumulationParams.imageWidth = outputWidth;
         accumulationParams.imageHeight = outputHeight;
@@ -622,7 +636,12 @@ void OfflineApplication::Run()
         launch.blockY = 8;
         launch.arguments = arguments;
         device->ExecuteKernel(*accumulateKernel, launch);
+#endif
+
+        // DISABLE VT
+#if 0
         session->textures->CopyFeedback();
+#endif
 
         device->WaitIdle();
         printf("\n");

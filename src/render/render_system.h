@@ -39,6 +39,8 @@ struct GeometryManager
                                         Array<int> &objectBVHIndices);
     void
     Update(Device *device, DataContainer *container, Scene *rootScene, DeviceScene *deviceScene);
+
+    void UpdateVolumes(Device *device, DataContainer *container, DeviceScene *deviceScene);
 };
 
 struct AttributeManager
@@ -99,7 +101,7 @@ struct RenderSystem
                  DisplayDevice *displayDevice,
                  DataContainer *container,
                  Scene *rootScene,
-                 VirtualTextureManager *virtualTextureManager);
+                 VirtualTextureManager *virtualTextureManager = nullptr);
     ~RenderSystem();
     void Update(SceneImportContext *context);
     void UpdateEnvmapLights();

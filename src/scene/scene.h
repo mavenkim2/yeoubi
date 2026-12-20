@@ -20,6 +20,10 @@
 #include <variant>
 #include <vector>
 
+#ifdef YBI_ENABLE_OPENVDB
+#include "scene/volume.h"
+#endif
+
 namespace ybi
 {
 
@@ -291,6 +295,7 @@ struct DataContainer
     std::vector<Array<int>> meshFaceMaterialIndices;
     std::vector<Array<uint8_t>> compressedClusterBytes;
     std::vector<Material> materials;
+
     Curve *curves;
     SubdivisionMesh *subdivisionMeshes;
 
@@ -300,6 +305,10 @@ struct DataContainer
 
     std::vector<RectLight> rectLights;
     std::vector<EnvmapLight> envmapLights;
+
+#ifdef YBI_ENABLE_OPENVDB
+    std::vector<Volume> volumes;
+#endif
 
     Attributes attributes;
 

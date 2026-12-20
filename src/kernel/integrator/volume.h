@@ -5,7 +5,7 @@
 #include "core/vec3f.h"
 #include "device/cuda_compat.h"
 #include "kernel/launch/kernel_params.h"
-#include "kernel/volume/volume.h"
+#include "kernel/volume_iterator.h"
 
 namespace ybi
 {
@@ -40,6 +40,8 @@ template <typename SampleState>
 YBI_GPU void
 VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
 {
+    const DeviceVolume &volume = params.scene.volume;
+
     // y = sigma * e^(-sigma t)
     // F(y) = 1 - e^(-sigma t)
     // t = 1 - e^(-sigma y)
@@ -51,8 +53,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     float currentT = sampleState->ReadT(sampleIndex);
     Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
 
-    VolumeIterator iterator(
-        params.volumeGrid, params.volumeNodes, params.volumesBoundsMin, params.volumesBoundsMax);
+    VolumeIterator iterator(volume.grid, volume.nodes, volume.boundsMin, volume.boundsMax);
 
     if (!iterator.Init(rayOrigin, rayDirection, currentT))
         return;
@@ -102,7 +103,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
 
         if (!iterator.Next())
         {
-            return;
+            break;
         }
     }
 

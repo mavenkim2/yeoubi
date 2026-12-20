@@ -11,6 +11,12 @@ MegakernelIntegrator::MegakernelIntegrator(Device *device) : Integrator(device)
     kernelParamsBuffer = device->Alloc<KernelParams>(1);
 }
 
+MegakernelIntegrator::~MegakernelIntegrator()
+{
+    if (kernelParamsBuffer)
+        device->Free(kernelParamsBuffer);
+}
+
 bool MegakernelIntegrator::RenderSamples(const KernelParams &params, Vec2u outputSize)
 {
     device->CopyToDevice(

@@ -13,8 +13,6 @@
 namespace ybi
 {
 
-struct VolumeNode;
-
 struct KernelParams
 {
     // Camera
@@ -45,14 +43,6 @@ struct KernelParams
 #if defined(YBI_ENABLE_PATH_GUIDING)
     RadianceRecorder radianceRecorder;
     const PathGuidingKdTreeParams *pathGuiding;
-#endif
-
-#if defined(YBI_ENABLE_OPENVDB)
-    // TODO: just one for now, support multiple volumes eventually
-    void *volumeGrid;
-    VolumeNode *volumeNodes;
-    Vec3f volumesBoundsMin;
-    Vec3f volumesBoundsMax;
 #endif
 
     // OpenPBR lookup tables

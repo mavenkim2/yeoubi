@@ -2,9 +2,11 @@
 
 #include <pxr/usd/usd/prim.h>
 
-namespace ybi 
+namespace ybi
 {
 
-void ProcessVolume(pxr::UsdPrim prim);
+struct Volume;
 
-}
+void ProcessVolume(Volume &volume, pxr::UsdPrim prim);
+
+} // namespace ybi

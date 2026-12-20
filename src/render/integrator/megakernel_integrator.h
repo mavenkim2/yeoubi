@@ -13,7 +13,9 @@ class MegakernelIntegrator : public Integrator
 {
 public:
     MegakernelIntegrator(Device *device);
-    ~MegakernelIntegrator() override = default;
+    ~MegakernelIntegrator() override;
+    MegakernelIntegrator(const MegakernelIntegrator &) = delete;
+    MegakernelIntegrator &operator=(const MegakernelIntegrator &) = delete;
 
     bool RenderSamples(const KernelParams &params, Vec2u outputSize) override;
 

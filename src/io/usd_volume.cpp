@@ -8,13 +8,13 @@
 namespace ybi
 {
 
-void ProcessVolume(pxr::UsdPrim prim)
+void ProcessVolume(Volume &volume, pxr::UsdPrim prim)
 {
-    pxr::UsdVolVolume volume(prim);
+    pxr::UsdVolVolume usdVolume(prim);
 
     auto stage = prim.GetStage();
 
-    for (auto &[name, path] : volume.GetFieldPaths())
+    for (auto &[name, path] : usdVolume.GetFieldPaths())
     {
         pxr::UsdPrim fieldPrim = stage->GetPrimAtPath(path);
 
@@ -28,7 +28,7 @@ void ProcessVolume(pxr::UsdPrim prim)
             if (field.GetFilePathAttr().Get(&asset) && field.GetFieldNameAttr().Get(&gridName) &&
                 !gridName.IsEmpty())
             {
-                ProcessVolume(asset.GetResolvedPath(), gridName.GetString());
+                ProcessVolume(volume, asset.GetResolvedPath(), gridName.GetString());
             }
 #else
             printf("Application built without OpenVDB. Skipping OpenVDB asset.\n");

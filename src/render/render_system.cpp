@@ -148,6 +148,7 @@ void RenderSystem::Update(SceneImportContext *context)
     YBI_ASSERT(dataContainer);
     YBI_ASSERT(rootScene);
 
+    geometryManager.UpdateVolumes(device, dataContainer, &deviceScene);
     materialManager.Update(device, displayDevice, dataContainer, &deviceScene, context);
     geometryManager.Update(device, dataContainer, rootScene, &deviceScene);
     UpdateEnvmapLights();
@@ -1175,8 +1176,25 @@ void GeometryManager::Update(Device *device,
     printf("bvh total allocated: %zu\n", device->GetBVHAllocationSize());
 }
 
+void GeometryManager::UpdateVolumes(Device *device,
+                                    DataContainer *container,
+                                    DeviceScene *deviceScene)
+{
+    deviceScene->volume = {};
+
+#ifdef YBI_ENABLE_OPENVDB
+    if (container->volumes.empty())
+        return;
+
+    const Volume &volume = container->volumes.front();
+    deviceScene->volume = {
+        volume.grid.get(), volume.nodes.data(), volume.boundsMin, volume.boundsMax};
+#endif
+}
+
 void MaterialManager::AddTextures(MaterialGraph &graph, MaterialNodeId nodeId)
 {
+    YBI_ERROR(virtualTextureManager, "Virtual texture system is disabled.\n");
     const MaterialNode *node = &graph.nodes[nodeId];
 
     // TODO: allow enable/disable vt system
@@ -1333,8 +1351,6 @@ void MaterialManager::Update(Device *device,
     // 4. runtime shading
 
     attributeManager.FindPrimvars(container, importContext);
-
-    YBI_ASSERT(virtualTextureManager != nullptr);
 
     // Convert textures to handles
     for (OpenPbrMaterial &material : container->openPbrMaterials)

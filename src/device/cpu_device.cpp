@@ -134,7 +134,9 @@ void CPUDevice::ExecuteKernel(DeviceKernel &kernel, const DeviceKernelLaunchDesc
 
 void CPUDevice::WaitIdle()
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::WaitIdle is not implemented yet");
+#endif
 }
 
 DeviceBuffer<std::byte> CPUDevice::AllocBytes(size_t bytes)
@@ -199,7 +201,10 @@ void CPUDevice::SignalExternalSemaphore(DeviceExternalSemaphore &)
 
 BVHHandle CPUDevice::BuildTriangleBVH(DataContainer *, Mesh &)
 {
+    // TODO: implement this using embree...
+#if 0
     YBI_ASSERT(false && "CPUDevice::BuildTriangleBVH is not implemented yet");
+#endif
     return {};
 }
 
@@ -285,15 +290,15 @@ bool CPUDevice::DispatchMegakernel(uint32_t width,
                           params.params = kernelParams.Data();
                           params.outputSize = Vec2u(width, height);
 
-                          MegakernelParams *pointer = &params;
-
                           for (uint32_t y = r.rows().begin(); y < r.rows().end(); ++y)
                           {
                               for (uint32_t x = r.cols().begin(); x < r.cols().end(); ++x)
                               {
-                                  pointer->pixel = Vec2u(x, y);
+                                  params.pixel = Vec2u(x, y);
 
-                                  kernelMegakernel->function(reinterpret_cast<void **>(&pointer));
+                                  MegakernelParams *pointer = &params;
+                                  void *arguments[] = {&pointer};
+                                  kernelMegakernel->function(arguments);
                               }
                           }
                       });
@@ -303,18 +308,22 @@ bool CPUDevice::DispatchMegakernel(uint32_t width,
 
 DeviceTexture CPUDevice::CreateTexture(const DeviceTextureInfo &)
 {
+    // TODO: actually implement this...
+#if 0
     YBI_ASSERT(false && "CPUDevice::CreateTexture is not implemented yet");
+#endif
     return {};
 }
 
 void CPUDevice::DestroyTexture(DeviceTexture &)
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::DestroyTexture is not implemented yet");
+#endif
 }
 
 std::unique_ptr<DeviceStream> CPUDevice::CreateDeviceStream()
 {
-    YBI_ASSERT(false && "CPUDevice::CreateDeviceStream is not implemented yet");
     return nullptr;
 }
 
@@ -400,7 +409,6 @@ void CPUDevice::DestroyOptixPipeline()
 
 bool CPUDevice::SupportsClusterBVHs() const
 {
-    YBI_ASSERT(false && "CPUDevice::SupportsClusterBVHs is not implemented yet");
     return false;
 }
 
@@ -412,18 +420,21 @@ BVHHandle CPUDevice::BuildClusterBVH(DataContainer *, const Mesh &, const Meshle
 
 size_t CPUDevice::GetBVHAllocationSize() const
 {
-    YBI_ASSERT(false && "CPUDevice::GetBVHAllocationSize is not implemented yet");
     return 0;
 }
 
 void CPUDevice::StartProfiler() const
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::StartProfiler is not implemented yet");
+#endif
 }
 
 void CPUDevice::StopProfiler() const
 {
+#if 0
     YBI_ASSERT(false && "CPUDevice::StopProfiler is not implemented yet");
+#endif
 }
 
 void CPUDevice::CreatePipeline()

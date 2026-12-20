@@ -1,19 +1,23 @@
 #include "io/openvdb_volume.h"
 #include "core/assert.h"
 #include "core/vec3i.h"
-#include "kernel/volume/volume.h"
+#include "kernel/volume_node.h"
+#include "scene/volume.h"
 #include <filesystem>
+#include <memory>
+#include <nanovdb/GridHandle.h>
 #include <nanovdb/io/IO.h>
 #include <nanovdb/math/Math.h>
 #include <nanovdb/tools/CreateNanoGrid.h>
 #include <openvdb/io/File.h>
 #include <openvdb/openvdb.h>
 #include <stdexcept>
+#include <utility>
 
 namespace ybi
 {
 
-void ProcessVolume(const std::string &filename, const std::string &gridName)
+void ProcessVolume(Volume &volume, const std::string &filename, const std::string &gridName)
 {
     static bool isOpenVdbInitialized = false;
 
@@ -224,6 +228,12 @@ void ProcessVolume(const std::string &filename, const std::string &gridName)
             node.ropes[inwardFace] = parent.childIndex + sibling;
         }
     }
+
+    auto owner = std::make_shared<decltype(handle)>(std::move(handle));
+    volume.grid = {owner, owner->grid<float>()};
+    volume.nodes = std::move(nodes);
+    volume.boundsMin = worldBoundsMin;
+    volume.boundsMax = worldBoundsMax;
 }
 
 } // namespace ybi

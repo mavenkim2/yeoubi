@@ -119,6 +119,15 @@ struct MaterialDescriptor
     uint32_t flags = 0;
 };
 
+struct VolumeNode;
+struct DeviceVolume
+{
+    const void *grid;
+    const VolumeNode *nodes;
+    Vec3f boundsMin;
+    Vec3f boundsMax;
+};
+
 struct DeviceScene
 {
     Object *objects;
@@ -146,6 +155,8 @@ struct DeviceScene
     uint32_t numLights;
     DeviceEnvmapLight *envmapLights;
     uint32_t numEnvmapLights;
+
+    DeviceVolume volume;
 
     // TODO: populate these and use them when clusterizer isn't used
     int *attributeIndices;
