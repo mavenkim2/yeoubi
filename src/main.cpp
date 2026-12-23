@@ -50,12 +50,13 @@ int main(int argc, char **argv)
     const auto printUsage = []() {
         std::printf(
             "Usage: yeoubi [scene] [--path-trace | --interactive] [--spp 1..4096] "
-            "[--max-depth N] [--device cpu|gpu] "
+            "[--maxdepth N] [--device cpu|gpu] "
             "[--output file.png] [--camera file.json] [--pixel X Y]\n"
             "A scene path selects offline rendering; --interactive opens the window instead.\n"
             "With no scene, open a USD file from File > Open USD.\n"
             "--spp sets offline samples (default 16).\n"
-            "--max-depth sets the maximum path depth in either mode (positive integer, default 10).\n"
+            "--maxdepth sets the maximum path depth in either mode (positive integer, default "
+            "10).\n"
             "--device cpu|gpu (default cpu). GPU requires CUDA.\n"
             "--output sets its PNG name (default render.png).\n"
             "Interactive mode ignores --output.\n"
@@ -105,14 +106,15 @@ int main(int argc, char **argv)
             }
             samplesPerPixel = static_cast<uint32_t>(value);
         }
-        else if (!positionalOnly && std::strcmp(argv[i], "--max-depth") == 0)
+        else if (!positionalOnly && (std::strcmp(argv[i], "--maxdepth") == 0 ||
+                                     std::strcmp(argv[i], "--max-depth") == 0))
         {
             const char *text = i + 1 < argc ? argv[++i] : "";
             const char *end = text + std::strlen(text);
             const auto result = std::from_chars(text, end, maxDepth);
             if (result.ec != std::errc{} || result.ptr != end || maxDepth < 1)
             {
-                std::fprintf(stderr, "--max-depth requires a positive integer.\n");
+                std::fprintf(stderr, "--maxdepth requires a positive integer.\n");
                 return 1;
             }
         }

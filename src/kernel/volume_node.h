@@ -12,6 +12,7 @@ struct VolumeNode
     Vec3f boundsMax;
 
     float majorant;
+    float minorant;
     int childIndex;
 
     int parentIndex;

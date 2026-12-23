@@ -70,6 +70,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     do
     {
         float majorant = iterator.GetMajorant();
+        float minorant = iterator.GetMinorant();
         float endT = iterator.GetEndT();
 
         if (majorant <= 0.f)
@@ -77,13 +78,12 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             continue;
         }
 
-        float u = rng.Uniform();
-
         float cellT = 0.f;
 
         bool scatter = false;
         for (;;)
         {
+            float u = rng.Uniform();
             // Sample distance
             float t = logf(1 - u) / -majorant;
             float newT = cellT + t;
@@ -91,15 +91,33 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             {
                 break;
             }
+            u = rng.Uniform() * majorant;
+
+            float probMass = minorant;
+
+            // NOTE IMPORTANT: this only works when the minorant/majorant are strict bounds
+
+            // Control scatter
+            if (u < probMass)
+            {
+                const float g = .877;
+                const Vec3f newRayDirection =
+                    SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
+
+                sampleState->WriteRayOrigin(sampleIndex, iterator.GetGlobalRayPosition(newT));
+                sampleState->WriteRayDirection(sampleIndex, newRayDirection);
+                scatter = true;
+
+                break;
+            }
+
             float density = iterator.GetDensity(newT);
-            float scatterProb = density / majorant;
+            probMass = density;
 
-            u = rng.Uniform();
-
-            if (u < scatterProb)
+            if (u < probMass)
             {
                 // Scatter
-                u /= scatterProb;
+                // u /= scatterProb;
 
                 // Sample new ray direction based on phase function
                 // TODO: stop hardcoding this
@@ -115,7 +133,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             }
             else
             {
-                u = (u - scatterProb) / (1 - scatterProb);
+                // u = (u - scatterProb) / (1 - scatterProb);
                 // Null scatter, keep stepping within cell
                 cellT = newT;
             }
@@ -153,9 +171,15 @@ YBI_GPU float RatioTracking(const KernelParams &params,
     do
     {
         float majorant = iterator.GetMajorant();
-        float endT = iterator.GetEndT();
+        float minorant = iterator.GetMinorant();
 
-        if (majorant <= 0.f)
+        float residualMajorant = majorant - minorant;
+        float endT = iterator.GetEndT();
+        const float controlTransmittance = Exp(-minorant * endT);
+
+        transmittance *= controlTransmittance;
+
+        if (transmittance == 0.f || majorant <= 0.f || residualMajorant <= 0.f)
         {
             continue;
         }
@@ -165,7 +189,7 @@ YBI_GPU float RatioTracking(const KernelParams &params,
         for (;;)
         {
             float u = rng.Uniform();
-            cellT += logf(1 - u) / -majorant;
+            cellT += logf(1 - u) / -residualMajorant;
 
             if (cellT >= endT)
             {
@@ -174,10 +198,25 @@ YBI_GPU float RatioTracking(const KernelParams &params,
 
             float density = iterator.GetDensity(cellT);
 
-            transmittance *= 1.f - density / majorant;
+            transmittance *= 1.f - (density - minorant) / residualMajorant;
 
-            if (transmittance == 0.f)
-                break;
+            const float threshold = 0.05f;
+
+            if (transmittance < threshold)
+            {
+                float u = rng.Uniform();
+                float survivalProbability = transmittance / threshold;
+
+                if (u < transmittance / threshold)
+                {
+                    transmittance = threshold;
+                }
+                else
+                {
+                    transmittance = 0.f;
+                    break;
+                }
+            }
         }
 
         if (transmittance == 0.f)

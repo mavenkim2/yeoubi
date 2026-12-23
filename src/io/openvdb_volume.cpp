@@ -140,6 +140,7 @@ void ProcessVolume(Volume &volume, const std::string &filename, const std::strin
         }
 
         node.majorant = maxDensity;
+        node.minorant = minDensity;
 
         // Check for split
         const double diagonalLength = Length(boundsMax - boundsMin);

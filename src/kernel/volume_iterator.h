@@ -167,6 +167,11 @@ public:
         return nodes[currentNodeIndex].majorant;
     }
 
+    float GetMinorant() const
+    {
+        return nodes[currentNodeIndex].minorant;
+    }
+
     bool Next()
     {
         if (cellEndT >= rayEndT || nextAxis == -1)

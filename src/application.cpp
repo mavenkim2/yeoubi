@@ -605,6 +605,8 @@ void OfflineApplication::Run()
     const int outputHeight = singlePixel ? 1 : params.imageHeight;
     for (uint32_t sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++)
     {
+        const Timer timer = StartTimer();
+
         // DISABLE VT
 #if 0
         session->textures->UpdateParams(&params);
@@ -646,7 +648,7 @@ void OfflineApplication::Run()
 #endif
 
         device->WaitIdle();
-        printf("\n");
+        std::printf("Sample %u/%u: %.2f ms\n", sampleIndex + 1, sampleCount, StopTimer(timer));
     }
 
     if (!guidingExportPath.empty())
