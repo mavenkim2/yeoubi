@@ -13,6 +13,7 @@ struct Volume
     std::vector<VolumeNode> nodes;
     Vec3f boundsMin;
     Vec3f boundsMax;
+    float densityScale = 1.f;
 };
 
 } // namespace ybi

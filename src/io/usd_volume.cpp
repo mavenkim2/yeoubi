@@ -1,6 +1,7 @@
 #include "io/usd_volume.h"
 #include "core/assert.h"
 #include "io/openvdb_volume.h"
+#include "scene/volume.h"
 #include <pxr/usd/sdf/assetPath.h>
 #include <pxr/usd/usdVol/openVDBAsset.h>
 #include <pxr/usd/usdVol/volume.h>
@@ -11,6 +12,9 @@ namespace ybi
 void ProcessVolume(Volume &volume, pxr::UsdPrim prim)
 {
     pxr::UsdVolVolume usdVolume(prim);
+
+    if (const auto scale = prim.GetAttribute(pxr::TfToken("yeoubi:densityScale")))
+        scale.Get(&volume.densityScale);
 
     auto stage = prim.GetStage();
 

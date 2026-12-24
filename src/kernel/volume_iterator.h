@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/math.h"
+#include "kernel/scene.h"
 #include "kernel/volume_node.h"
 #include <cmath>
 #include <nanovdb/NanoVDB.h>
@@ -19,6 +20,7 @@ private:
 
     Vec3f globalBoundsMin;
     Vec3f globalBoundsMax;
+    float densityScale;
 
     Vec3f gridRayOrigin;
     Vec3f gridRayDir;
@@ -33,9 +35,10 @@ private:
     float endT;
 
 public:
-    VolumeIterator(const void *gridData, const VolumeNode *nodes, Vec3f minP, Vec3f maxP)
-        : nodes(nodes), grid(static_cast<const Grid *>(gridData)), accessor(grid->getAccessor()),
-          globalBoundsMin(minP), globalBoundsMax(maxP)
+    VolumeIterator(const DeviceVolume &volume)
+        : nodes(volume.nodes), grid(static_cast<const Grid *>(volume.grid)),
+          accessor(grid->getAccessor()), globalBoundsMin(volume.boundsMin),
+          globalBoundsMax(volume.boundsMax), densityScale(volume.densityScale)
     {
     }
 
@@ -59,7 +62,7 @@ public:
                                  static_cast<int>(floorf(p[2])));
 
         const float density = accessor.getValue(ijk);
-        return density;
+        return density * densityScale;
     }
 
     int Traverse(int nodeIndex, float t)
@@ -164,12 +167,12 @@ public:
 
     float GetMajorant() const
     {
-        return nodes[currentNodeIndex].majorant;
+        return nodes[currentNodeIndex].majorant * densityScale;
     }
 
     float GetMinorant() const
     {
-        return nodes[currentNodeIndex].minorant;
+        return nodes[currentNodeIndex].minorant * densityScale;
     }
 
     bool Next()

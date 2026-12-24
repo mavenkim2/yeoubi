@@ -2,6 +2,11 @@
 
 #include "device/device.h"
 
+#ifdef YBI_ENABLE_EMBREE
+struct RTCDeviceTy;
+using RTCDevice = RTCDeviceTy *;
+#endif
+
 namespace ybi
 {
 
@@ -19,6 +24,10 @@ struct CPUDevice : Device
     bool supportsClusterBVHs;
 
     std::unique_ptr<CPUDeviceKernel> kernelMegakernel;
+
+#ifdef YBI_ENABLE_EMBREE
+    RTCDevice embreeDevice;
+#endif
 
     explicit CPUDevice(bool createRendererPipeline = true);
     ~CPUDevice() override;

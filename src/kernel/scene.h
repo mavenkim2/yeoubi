@@ -126,6 +126,7 @@ struct DeviceVolume
     const VolumeNode *nodes;
     Vec3f boundsMin;
     Vec3f boundsMax;
+    float densityScale;
 };
 
 struct DeviceScene

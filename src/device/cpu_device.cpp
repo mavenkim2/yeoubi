@@ -19,6 +19,10 @@
 #include "kernel/backend/cpu/megakernel.h"
 #include <cstring>
 
+#ifdef YBI_ENABLE_EMBREE
+#include <embree4/rtcore.h>
+#endif
+
 namespace ybi
 {
 
@@ -35,9 +39,18 @@ CPUDevice::CPUDevice(bool) : totalAllocated(0), bvhTotalAllocated(0), supportsCl
     };
 
     kernelMegakernel = std::make_unique<CPUDeviceKernel>(entries[0].function);
+
+#ifdef YBI_ENABLE_EMBREE
+    embreeDevice = rtcNewDevice(nullptr);
+#endif
 }
 
-CPUDevice::~CPUDevice() = default;
+CPUDevice::~CPUDevice()
+{
+#ifdef YBI_ENABLE_EMBREE
+    rtcReleaseDevice(embreeDevice);
+#endif
+}
 
 std::unique_ptr<DeviceKernel> CPUDevice::CreateDeviceKernel(const DeviceKernelDesc &desc)
 {
@@ -201,7 +214,6 @@ void CPUDevice::SignalExternalSemaphore(DeviceExternalSemaphore &)
 
 BVHHandle CPUDevice::BuildTriangleBVH(DataContainer *, Mesh &)
 {
-    // TODO: implement this using embree...
 #if 0
     YBI_ASSERT(false && "CPUDevice::BuildTriangleBVH is not implemented yet");
 #endif

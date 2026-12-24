@@ -33,6 +33,7 @@ option(YBI_ENABLE_CUDA "Enable CUDA backend" OFF)
 option(YBI_ENABLE_VULKAN "Enable Vulkan presentation backend" OFF)
 option(YBI_ENABLE_OPENPGL "Enable OpenPGL path guiding" OFF)
 option(YBI_ENABLE_PATH_GUIDING "Enable Yeoubi path guiding" OFF)
+option(YBI_ENABLE_EMBREE "Use embree for BVH" OFF)
 option(YBI_ENABLE_GUIDING_RGB_STATS "Record RGB path-guiding statistics for visualization" OFF)
 option(YBI_MATERIAL_DEBUG "Print MaterialX BSDF sampling decisions" OFF)
 
@@ -195,6 +196,13 @@ if (YBI_ENABLE_OPENPGL)
     endif()
 endif()
 
+# Embree
+if (YBI_ENABLE_EMBREE)
+    find_package(embree 4 CONFIG REQUIRED)
+    list(APPEND YBI_DEPENDENCIES embree)
+    list (APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_EMBREE)
+endif()
+
 # Virtual textures exe
 set(YBI_MINIZ_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinyexr/deps/miniz/miniz.c")
 
@@ -315,6 +323,13 @@ if (YBI_ENABLE_PATH_GUIDING)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/backend/cpu/guiding/dispatch.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/render/path_guiding/path_guiding.cpp)
 endif()
+
+# Copy embree exe
+add_custom_command(TARGET yeoubi POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:embree>"
+        "$<TARGET_FILE_DIR:yeoubi>"
+)
 
 # Keep the precomputed guiding LUT beside the renderer executable.
 set_property(TARGET yeoubi APPEND PROPERTY LINK_DEPENDS

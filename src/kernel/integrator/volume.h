@@ -61,7 +61,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     float currentT = sampleState->ReadT(sampleIndex);
     Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
 
-    VolumeIterator iterator(volume.grid, volume.nodes, volume.boundsMin, volume.boundsMax);
+    VolumeIterator iterator(volume);
 
     if (!iterator.Init(rayOrigin, rayDirection, currentT))
         return false;
@@ -162,7 +162,7 @@ YBI_GPU float RatioTracking(const KernelParams &params,
     const Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
     RNG rng = sampleState->ReadRNG(sampleIndex);
 
-    VolumeIterator iterator(volume.grid, volume.nodes, volume.boundsMin, volume.boundsMax);
+    VolumeIterator iterator(volume);
     if (!iterator.Init(rayOrigin, rayDirection, lightT))
         return 1.f;
 
