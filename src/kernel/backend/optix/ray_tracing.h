@@ -9,11 +9,8 @@
 namespace ybi
 {
 
-YBI_GPU IntersectionInfo TraceOptixRay(uint64_t bvhHandle,
-                                      const Vec3f &rayOrigin,
-                                      const Vec3f &rayDirection,
-                                      float tMin,
-                                      float tMax)
+YBI_GPU IntersectionInfo TraceOptixRay(
+    uint64_t bvhHandle, const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMin, float tMax)
 {
     IntersectionInfo info{};
     const uint64_t ptr = reinterpret_cast<uint64_t>(&info);

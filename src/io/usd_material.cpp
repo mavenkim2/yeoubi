@@ -5,10 +5,10 @@
 #include "core/vec2f.h"
 #include "core/vec4f.h"
 #include "io/usd_helpers.h"
-#include "pxr/usd/usdShade/udimUtils.h"
-#include "material/opcodes.h"
 #include "material/material.h"
+#include "material/opcodes.h"
 #include "material/openpbr_parameters.h"
+#include "pxr/usd/usdShade/udimUtils.h"
 #include "scene/scene.h"
 #include <memory>
 #include <pxr/base/gf/matrix3d.h>
@@ -32,6 +32,9 @@ namespace ybi
 static const pxr::TfToken mtlxToken("mtlx", pxr::TfToken::Immortal);
 static const pxr::TfToken mtlxOpenPbr("ND_open_pbr_surface_surfaceshader", pxr::TfToken::Immortal);
 static const pxr::TfToken mtlxSurface("ND_surface", pxr::TfToken::Immortal);
+
+static const pxr::TfToken ybiDiffuseToken("diffuse", pxr::TfToken::Immortal);
+static const pxr::TfToken ybiConductorToken("conductor", pxr::TfToken::Immortal);
 
 namespace mtlxTokens
 {
@@ -285,14 +288,6 @@ static MaterialInputValue LoadConstant(const pxr::UsdAttribute &sourceAttribute,
         const pxr::GfVec4f &v = value.UncheckedGet<pxr::GfVec4f>();
         return Vec4f(v[0], v[1], v[2], v[3]);
     }
-    // else if (value.IsHolding<pxr::GfMatrix3d>())
-    // {
-    //     const double *m = value.UncheckedGet<pxr::GfMatrix3d>().GetArray();
-    //     return Matrix3x3{
-    //         {{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])},
-    //          {static_cast<float>(m[3]), static_cast<float>(m[4]), static_cast<float>(m[5])},
-    //          {static_cast<float>(m[6]), static_cast<float>(m[7]), static_cast<float>(m[8])}}};
-    // }
     else if (value.IsHolding<pxr::GfMatrix4d>())
     {
         const double *m = value.UncheckedGet<pxr::GfMatrix4d>().GetArray();
@@ -451,13 +446,11 @@ static MaterialColorSpace GetMaterialColorSpace(const pxr::UsdAttribute &attribu
     const pxr::TfToken colorSpace = attribute.GetColorSpace();
     if (colorSpace.IsEmpty() || colorSpace == pxr::TfToken("raw") ||
         colorSpace == pxr::TfToken("lin_rec709") ||
-        colorSpace == pxr::TfToken("lin_rec709_scene") ||
-        colorSpace == pxr::TfToken("lin_srgb"))
+        colorSpace == pxr::TfToken("lin_rec709_scene") || colorSpace == pxr::TfToken("lin_srgb"))
     {
         return MaterialColorSpace::Linear;
     }
-    if (colorSpace == pxr::TfToken("srgb_texture") ||
-        colorSpace == pxr::TfToken("srgb_tx") ||
+    if (colorSpace == pxr::TfToken("srgb_texture") || colorSpace == pxr::TfToken("srgb_tx") ||
         colorSpace == pxr::TfToken("srgb_rec709_scene"))
     {
         return MaterialColorSpace::SRGB;
@@ -512,8 +505,8 @@ static MaterialNodeId LoadMtlxShaderHelper(const pxr::UsdShadeOutput &shaderOutp
 
             if (isShader)
             {
-                const MaterialNodeId sourceId = LoadMtlxShaderHelper(
-                    pxr::UsdShadeOutput(producer), graph, nodeMap, timeCode);
+                const MaterialNodeId sourceId =
+                    LoadMtlxShaderHelper(pxr::UsdShadeOutput(producer), graph, nodeMap, timeCode);
                 YBI_ASSERT(sourceId != kInvalidMaterialNodeId);
                 materialInputs.push_back({inputName, sourceId});
             }
@@ -661,6 +654,72 @@ void LoadMaterialXSurface(const pxr::UsdShadeShader &shader,
         }
 
         YBI_LOGFATAL("MaterialX surface bsdf input must be connected to a shader output\n");
+    }
+}
+
+static uint32_t LoadTexture(const pxr::UsdShadeShader &shader,
+                            pxr::UsdTimeCode timeCode,
+                            const char *inputName,
+                            DataContainer *container)
+{
+    pxr::UsdShadeInput input = shader.GetInput(pxr::TfToken(inputName));
+
+    pxr::SdfAssetPath asset;
+    if (!input.Get(&asset, timeCode))
+    {
+        return ~0u;
+    }
+
+    const std::string &path = asset.GetResolvedPath();
+
+    auto &texturePaths = container->textureFilenames;
+
+    auto it = std::find(texturePaths.begin(), texturePaths.end(), path);
+    if (it != texturePaths.end())
+        return static_cast<uint32_t>(it - texturePaths.begin());
+
+    texturePaths.push_back(path);
+    return static_cast<uint32_t>(texturePaths.size() - 1);
+}
+
+template <typename T>
+static T LoadValues(const pxr::UsdShadeShader &shader,
+                    pxr::UsdTimeCode timeCode,
+                    const char *name,
+                    T fallback)
+{
+    pxr::UsdShadeInput input = shader.GetInput(pxr::TfToken(name));
+
+    T value;
+    if (!input.Get(&value, timeCode))
+    {
+        return fallback;
+    }
+    return value;
+}
+
+void LoadYbiSurface(const pxr::UsdShadeShader &shader,
+                    pxr::UsdTimeCode timeCode,
+                    DataContainer *container,
+                    YbiMaterial *material)
+{
+    pxr::TfToken bsdf;
+    shader.GetInput(pxr::TfToken("bsdf")).Get(&bsdf, timeCode);
+
+    if (bsdf == ybiDiffuseToken)
+    {
+        pxr::GfVec3f reflectance = LoadValues(shader, timeCode, "reflectance", pxr::GfVec3f(0.5f));
+        material->type = YbiBsdfType::Diffuse;
+        material->reflectance = Vec3f(reflectance[0], reflectance[1], reflectance[2]);
+        material->reflectanceTexture =
+            LoadTexture(shader, timeCode, "reflectanceTexture", container);
+    }
+    else if (bsdf == ybiConductorToken)
+    {
+        material->type = YbiBsdfType::Conductor;
+    }
+    // else if (bsdf ==)
+    {
     }
 }
 

@@ -10,6 +10,7 @@
 #include "material/openpbr_parameters.h"
 #include "scene/bvh.h"
 #include "scene/light/envmap.h"
+#include "scene/scene.h"
 #include <array>
 #include <cstring>
 #include <functional>
@@ -299,9 +300,14 @@ struct DataContainer
     Curve *curves;
     SubdivisionMesh *subdivisionMeshes;
 
+    // TODO: there has to be a better way of doing this
     std::vector<OpenPbrMaterial> openPbrMaterials;
     std::vector<MaterialGraph> materialXMaterials;
     std::vector<MaterialHandle> materialHandles;
+
+    // TODO: make this optionally work for all materials, not just native ones
+    std::vector<std::string> textureFilenames;
+    std::vector<YbiMaterial> ybiMaterials;
 
     std::vector<RectLight> rectLights;
     std::vector<EnvmapLight> envmapLights;
@@ -322,8 +328,10 @@ struct DataContainer
     void Init(Device *device);
     Array<BVH> &GetBVHs(GeometryType type);
     const Array<Vec3f> &GetMeshPositions(const Mesh &mesh) const;
+    Array<Vec3f> &GetMeshPositions(const Mesh &mesh);
     const Array<Vec3f> &GetMeshNormals(const Mesh &mesh) const;
     const Array<int> &GetMeshIndices(const Mesh &mesh) const;
+    Array<int> &GetMeshIndices(const Mesh &mesh);
     const Array<int> &GetMeshUVIndices(const Mesh &mesh) const;
 };
 

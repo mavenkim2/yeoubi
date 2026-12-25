@@ -2,8 +2,10 @@
 #include "core/allocation.h"
 #include "core/assert.h"
 #include "core/bit.h"
+#include "core/thread_context.h"
 #include "kernel/backend/cpu/kernel.h"
 #include "kernel/backend/cpu/types.h"
+#include "scene/scene.h"
 #include "tbb/blocked_range2d.h"
 #include "tbb/parallel_for.h"
 #include <memory>
@@ -21,6 +23,8 @@
 
 #ifdef YBI_ENABLE_EMBREE
 #include <embree4/rtcore.h>
+#include <embree4/rtcore_geometry.h>
+#include <embree4/rtcore_scene.h>
 #endif
 
 namespace ybi
@@ -212,19 +216,105 @@ void CPUDevice::SignalExternalSemaphore(DeviceExternalSemaphore &)
     YBI_ASSERT(false && "CPUDevice::SignalExternalSemaphore is not implemented yet");
 }
 
-BVHHandle CPUDevice::BuildTriangleBVH(DataContainer *, Mesh &)
+BVHHandle CPUDevice::BuildTriangleBVH(DataContainer *container, Mesh &mesh)
 {
-#if 0
-    YBI_ASSERT(false && "CPUDevice::BuildTriangleBVH is not implemented yet");
-#endif
+#ifdef YBI_ENABLE_EMBREE
+    Array<Vec3f> &positions = container->GetMeshPositions(mesh);
+    Array<int> &indices = container->GetMeshIndices(mesh);
+
+    // NOTE: padding for embree's simd loads
+    positions.Reserve(positions.size() + 1);
+    indices.Reserve(indices.size() + 1);
+
+    RTCScene rtScene = rtcNewScene(embreeDevice);
+    RTCGeometry geometry = rtcNewGeometry(embreeDevice, RTC_GEOMETRY_TYPE_TRIANGLE);
+
+    rtcSetSharedGeometryBuffer(geometry,
+                               RTC_BUFFER_TYPE_VERTEX,
+                               0,
+                               RTC_FORMAT_FLOAT3,
+                               positions.data(),
+                               0,
+                               sizeof(Vec3f),
+                               positions.size());
+
+    rtcSetSharedGeometryBuffer(geometry,
+                               RTC_BUFFER_TYPE_INDEX,
+                               0,
+                               RTC_FORMAT_UINT3,
+                               indices.data(),
+                               0,
+                               sizeof(int) * 3,
+                               indices.size() / 3);
+
+    rtcCommitGeometry(geometry);
+    rtcAttachGeometry(rtScene, geometry);
+    rtcReleaseGeometry(geometry);
+
+    rtcCommitScene(rtScene);
+
+    return BVHHandle(reinterpret_cast<uint64_t>(rtScene));
+
+#else
+    YBI_ASSERT(false && "CPUDevice::BuildTriangleBVH currently requires embree.");
     return {};
+#endif
 }
 
-BVHHandle
-CPUDevice::BuildInstancesBVH(const Array<Instance> &, DataContainer *, const Array<int> &)
+BVHHandle CPUDevice::BuildInstancesBVH(const Array<Instance> &instances,
+                                       DataContainer *container,
+                                       const Array<int> &objectToBVHIndex)
 {
-    YBI_ASSERT(false && "CPUDevice::BuildInstancesBVH is not implemented yet");
+#ifdef YBI_ENABLE_EMBREE
+    RTCScene tlas = rtcNewScene(embreeDevice);
+    RTCGeometry geometry = rtcNewGeometry(embreeDevice, RTC_GEOMETRY_TYPE_INSTANCE_ARRAY);
+
+    const Array<BVH> &bvhs = container->GetBVHs(GeometryType::Mesh);
+
+    ScratchArena scratch;
+    View<RTCScene> scenes = scratch.arena->PushArray<RTCScene>(bvhs.size());
+
+    for (int i = 0; i < bvhs.size(); i++)
+    {
+        scenes[i] = reinterpret_cast<RTCScene>(bvhs[i].handle.handle);
+    }
+
+    rtcSetGeometryInstancedScenes(geometry, scenes.data(), scenes.size());
+    uint32_t *indices = static_cast<uint32_t *>(rtcSetNewGeometryBuffer(
+        geometry, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT, sizeof(uint32_t), instances.size()));
+
+    for (size_t i = 0; i < instances.size(); i++)
+    {
+        const Instance &instance = instances[i];
+        YBI_ASSERT(instance.handle.type == GeometryType::Mesh);
+
+        int bvhIndex = objectToBVHIndex[instance.handle.index];
+        YBI_ASSERT(bvhIndex >= 0 && size_t(bvhIndex) < bvhs.size());
+
+        indices[i] = static_cast<uint32_t>(bvhIndex);
+    }
+
+    rtcSetSharedGeometryBuffer(geometry,
+                               RTC_BUFFER_TYPE_TRANSFORM,
+                               0,
+                               RTC_FORMAT_FLOAT3X4_ROW_MAJOR,
+                               instances.data(),
+                               offsetof(Instance, transform),
+                               sizeof(Instance),
+                               instances.size());
+
+    rtcCommitGeometry(geometry);
+    rtcAttachGeometry(tlas, geometry);
+    rtcReleaseGeometry(geometry);
+    rtcCommitScene(tlas);
+
+    return BVHHandle(reinterpret_cast<uint64_t>(tlas));
+
     return {};
+#else
+    YBI_ASSERT(false && "CPUDevice::BuildInstancesBVH currently requires embree.");
+    return {};
+#endif
 }
 
 std::unique_ptr<DeviceArena> CPUDevice::CreateArena()

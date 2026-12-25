@@ -1,5 +1,5 @@
+#include "core/assert.h"
 #include "kernel/state/types.h"
-#include <cassert>
 
 namespace ybi
 {
@@ -13,7 +13,7 @@ extern "C" __global__ void SelectSampleIndices(const KernelType *kernelTypes,
                                                uint32_t *sampleIndices,
                                                uint32_t *numSampleIndices)
 {
-    assert(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
+    YBI_ASSERT(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
     constexpr uint32_t warpsPerBlock = 8;
     __shared__ uint32_t warpOffsets[warpsPerBlock];
     __shared__ uint32_t blockOffset;

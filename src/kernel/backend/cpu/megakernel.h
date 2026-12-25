@@ -4,6 +4,11 @@
 #include "kernel/backend/cpu/types.h"
 #include "kernel/film/accumulate.h"
 #include "kernel/integrator/generate_camera_ray.h"
+
+#define YBI_ONLY_USE_NATIVE_MATERIAL 
+#include "kernel/integrator/indirect_lighting.h"
+#undef YBI_ONLY_USE_NATIVE_MATERIAL 
+
 #ifdef YBI_ENABLE_OPENVDB
 #include "kernel/integrator/volume.h"
 #endif
@@ -51,6 +56,9 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
         Vec3f radiance = state.ReadRadiance(sampleIndex);
         radiance += phase * Tr * sunRadiance * state.ReadThroughput(sampleIndex);
         state.WriteRadiance(sampleIndex, radiance);
+
+        // Indirect lighting
+        // IndirectLighting(kernelParams, &state, sampleIndex);
     }
 #endif
 

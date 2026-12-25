@@ -1,5 +1,5 @@
+#include "core/assert.h"
 #include "kernel/state/types.h"
-#include <cassert>
 #include <cuda_runtime_api.h>
 
 namespace ybi
@@ -10,7 +10,7 @@ extern "C" __global__ void StreamCompaction(WavefrontSampleState inputState,
                                             uint32_t numInputSampleStates,
                                             uint32_t *numOutputSampleStates)
 {
-    assert(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
+    YBI_ASSERT(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
 
     __shared__ uint32_t sharedMem[8];
     __shared__ uint32_t blockOffset;

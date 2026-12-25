@@ -2024,6 +2024,14 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
                 OpenPbrMaterial &mat = container->openPbrMaterials.emplace_back();
                 LoadOpenPbrMaterial(shader, timeCode, &mat);
             }
+            else if (token == pxr::TfToken("YbiSurface"))
+            {
+                handle.type = MaterialHandleType::Ybi;
+                handle.index = container->ybiMaterials.size();
+
+                YbiMaterial &mat = container->ybiMaterials.emplace_back();
+                LoadYbiSurface(shader, timeCode, container, &mat);
+            }
             else
             {
                 YBI_ASSERT(0);

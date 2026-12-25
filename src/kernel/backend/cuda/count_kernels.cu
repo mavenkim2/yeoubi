@@ -1,5 +1,5 @@
+#include "core/assert.h"
 #include "kernel/state/types.h"
-#include <cassert>
 
 namespace ybi
 {
@@ -9,7 +9,7 @@ namespace ybi
 extern "C" __global__ void
 CountKernels(const KernelType *kernelTypes, uint32_t numSampleStates, KernelCounts *kernelCounts)
 {
-    assert(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
+    YBI_ASSERT(blockDim.x == 256 && blockDim.y == 1 && blockDim.z == 1);
     constexpr uint32_t warpsPerBlock = 8;
     __shared__ uint32_t warpCounts[warpsPerBlock][KERNEL_TYPE_COUNT];
 

@@ -26,6 +26,32 @@ enum class MaterialHandleType : uint32_t
     Preview,
     OpenPbr,
     MaterialX,
+    Ybi,
+};
+
+enum class YbiBsdfType : uint32_t
+{
+    Diffuse,
+    DiffuseTransmission,
+    Conductor,
+    Dielectric,
+    CoatedDiffuse,
+};
+
+struct YbiMaterial
+{
+    YbiBsdfType type;
+
+    Vec3f reflectance;
+    Vec3f transmittance;
+
+    Vec3f eta;
+    Vec3f k;
+
+    Vec2f roughness;
+
+    uint32_t reflectanceTexture;
+    uint32_t bumpTexture;
 };
 
 struct MaterialHandle
@@ -62,6 +88,10 @@ struct DeviceMaterial3
     uint32_t sampleCallableIndex;
     uint32_t evaluateCallableIndex;
     uint32_t pdfCallableIndex;
+};
+
+struct DeviceNativeMaterial
+{
 };
 
 struct DeviceAttribute
@@ -135,6 +165,7 @@ struct DeviceScene
     DeviceMaterial *materials;
     DeviceMaterial2 *deviceMaterial2s;
     DeviceMaterial3 *deviceMaterial3s;
+    DeviceNativeMaterial *deviceNativeMaterial;
     MaterialHandle *materialHandles;
 
     Vec3f *positions;

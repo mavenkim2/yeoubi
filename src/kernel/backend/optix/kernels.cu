@@ -1,5 +1,9 @@
+// TODO: our GPU path currently only works with materialx. make it work for other material types
+#define YBI_ONLY_USE_MATERIALX
 #include "kernel/integrator/direct_lighting.h"
 #include "kernel/integrator/indirect_lighting.h"
+#undef YBI_ONLY_USE_MATERIALX
+
 #include "kernel/integrator/intersect.h"
 #include "kernel/integrator/shade_hit.h"
 #include "kernel/launch/wavefront_params.h"
@@ -15,8 +19,7 @@ extern "C"
 
 YBI_GPU IntersectionInfo *GetOptixIntersectionPayload()
 {
-    const uint64_t ptr = uint64_t(optixGetPayload_0()) |
-                         (uint64_t(optixGetPayload_1()) << 32u);
+    const uint64_t ptr = uint64_t(optixGetPayload_0()) | (uint64_t(optixGetPayload_1()) << 32u);
     return reinterpret_cast<IntersectionInfo *>(ptr);
 }
 

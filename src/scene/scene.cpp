@@ -352,12 +352,22 @@ const Array<Vec3f> &DataContainer::GetMeshPositions(const Mesh &mesh) const
     return meshPositions[mesh.GetPositionsHandle().index];
 }
 
+Array<Vec3f> &DataContainer::GetMeshPositions(const Mesh &mesh)
+{
+    return meshPositions[mesh.GetPositionsHandle().index];
+}
+
 const Array<Vec3f> &DataContainer::GetMeshNormals(const Mesh &mesh) const
 {
     return meshNormals[mesh.GetNormalsHandle().index];
 }
 
 const Array<int> &DataContainer::GetMeshIndices(const Mesh &mesh) const
+{
+    return meshTriangleIndices[mesh.GetIndicesHandle().index];
+}
+
+Array<int> &DataContainer::GetMeshIndices(const Mesh &mesh)
 {
     return meshTriangleIndices[mesh.GetIndicesHandle().index];
 }

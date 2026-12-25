@@ -60,22 +60,6 @@ if (WIN32)
     list(APPEND YBI_DEPENDENCIES comdlg32)
 endif()
 
-set (YBI_MATERIALX_STUBS
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/artistic_ior_extinction_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/artistic_ior_ior_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/closure_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/conductor_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/dielectric_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/image_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/layer_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/mix_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/normalmap_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/oren_nayar_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/remap_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/sheen_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/tiledimage_impl.h
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/bsdf/materialx/stubs/value_impl.h)
-
 # CUDA
 if (YBI_ENABLE_CUDA)
     set(YBI_USE_GPU ON)
@@ -353,6 +337,7 @@ function (compile_cuda src)
     )
 
     set(NVCC_OPTIONS ${arg_OPTIONS})
+    list(APPEND NVCC_OPTIONS "$<$<CONFIG:Debug,RelWithDebInfo>:-DYBI_DEBUG>")
     if (WITH_OPENVDB)
         list(APPEND NVCC_OPTIONS -DYBI_ENABLE_OPENVDB)
     endif()
@@ -403,28 +388,8 @@ if (YBI_HAS_CUDA AND OPTIX_FOUND)
         list(GET CUDAToolkit_INCLUDE_DIRS 1 YBI_CUDA_CCCL_INCLUDE_PATH)
     endif()
 
-    set(YBI_OPTIX_OPENPBR_PTX_PATH "${CMAKE_CURRENT_BINARY_DIR}/kernel_openpbr.ptx")
-    set(YBI_OPTIX_MATERIALX_PTX_PATH "${CMAKE_CURRENT_BINARY_DIR}/kernel_materialx.ptx")
     set(YBI_OPTIX_INCLUDE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/src")
     set(YBI_OPTIX_SDK_INCLUDE_PATH "${OPTIX_INCLUDE_DIR}")
-    foreach(YBI_MATERIAL_BACKEND IN ITEMS OPENPBR MATERIALX)
-        string(TOLOWER "${YBI_MATERIAL_BACKEND}" YBI_MATERIAL_BACKEND_LOWER)
-        set(YBI_BACKEND_PTX_PATH
-            "${CMAKE_CURRENT_BINARY_DIR}/kernel_${YBI_MATERIAL_BACKEND_LOWER}.ptx")
-        set(YBI_BACKEND_PTX_DEPFILE "${YBI_BACKEND_PTX_PATH}.d")
-
-        compile_cuda("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/backend/optix/kernel.cu"
-            OUTPUT "${YBI_BACKEND_PTX_PATH}" DEPFILE "${YBI_BACKEND_PTX_DEPFILE}"
-            ARCHITECTURE ${YBI_CUDA_ARCHITECTURE}
-            DEFINITIONS "OPTIX_VERSION=${OPTIX_VERSION}" "YBI_MATERIAL_BACKEND_${YBI_MATERIAL_BACKEND}=1"
-            INCLUDE_DIRS "${YBI_OPTIX_SDK_INCLUDE_PATH}"
-            # OPTIONS -lineinfo
-            DEPENDS ${YBI_MATERIALX_STUBS}
-        )
-    endforeach()
-    add_custom_target(yeoubi_optix_kernel DEPENDS
-        "${YBI_OPTIX_OPENPBR_PTX_PATH}" "${YBI_OPTIX_MATERIALX_PTX_PATH}")
-    add_dependencies(yeoubi yeoubi_optix_kernel)
 
     set(YBI_VIRTUAL_TEXTURE_KERNEL_PATH "${CMAKE_CURRENT_BINARY_DIR}/virtual_textures.ptx")
     set(YBI_VIRTUAL_TEXTURE_KERNEL_DEPFILE
@@ -524,10 +489,7 @@ if (YBI_HAS_CUDA AND OPTIX_FOUND)
     add_custom_target(yeoubi_wavefront_kernel DEPENDS ${YBI_WAVEFRONT_KERNEL_PATH})
     add_dependencies(yeoubi yeoubi_wavefront_kernel)
 
-    list (APPEND YBI_COMPILE_DEFINITIONS
-        YBI_WAVEFRONT_KERNEL_PATH=\"${YBI_WAVEFRONT_KERNEL_PATH}\"
-        YBI_OPTIX_OPENPBR_PTX_PATH=\"${YBI_OPTIX_OPENPBR_PTX_PATH}\"
-        YBI_OPTIX_MATERIALX_PTX_PATH=\"${YBI_OPTIX_MATERIALX_PTX_PATH}\")
+    list (APPEND YBI_COMPILE_DEFINITIONS YBI_WAVEFRONT_KERNEL_PATH=\"${YBI_WAVEFRONT_KERNEL_PATH}\")
     list (APPEND YBI_COMPILE_DEFINITIONS YBI_VIRTUAL_TEXTURE_KERNEL_PATH=\"${YBI_VIRTUAL_TEXTURE_KERNEL_PATH}\")
     list (APPEND YBI_COMPILE_DEFINITIONS YBI_ACCUMULATE_KERNEL_PATH=\"${YBI_ACCUMULATE_KERNEL_PATH}\")
     list (APPEND YBI_COMPILE_DEFINITIONS YBI_GENERATE_CAMERA_RAY_KERNEL_PATH=\"${YBI_GENERATE_CAMERA_RAY_KERNEL_PATH}\")

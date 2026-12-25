@@ -7,6 +7,8 @@
 namespace ybi
 {
 
+#define SHADER_NUM_REGISTERS 256
+
 // Booleans occupy one float register, with canonical values 0.0f and 1.0f.
 YBI_GPU bool LoadBoolRegister(float *registers, int srcRegister)
 {

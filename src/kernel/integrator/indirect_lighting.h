@@ -1,16 +1,16 @@
 #pragma once
 
+#include "core/assert.h"
 #include "core/math.h"
 #include "device/cuda_compat.h"
-#include "kernel/backend/dispatch.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/guiding/api.h"
 #endif
+#include "kernel/bsdf/material_dispatch.h"
 #include "kernel/integrator/terminate_path.h"
 #include "kernel/launch/kernel_params.h"
 #include "kernel/raytracing/ray_offset.h"
 #include "kernel/state/types.h"
-#include <cassert>
 
 namespace ybi
 {
@@ -26,15 +26,13 @@ IndirectLighting(const KernelParams &params, const SampleState *sampleState, uin
 
     const MaterialHandle &handle = scene.materialHandles[materialIndex];
 
-    assert(handle.type == MaterialHandleType::MaterialX);
-
-    const DeviceMaterial3 &material = scene.deviceMaterial3s[handle.index];
     const ClosureEvaluationInfo closureInfo = sampleState->ReadClosureEvaluationInfo(sampleIndex);
     const Vec3f viewDirection = -sampleState->ReadRayDirection(sampleIndex);
     const Vec3f position = sampleState->ReadPosition(sampleIndex);
     RNG rng = sampleState->ReadRNG(sampleIndex);
     BsdfSample sample;
 
+    // TODO: fix this later
 #ifdef YBI_ENABLE_PATH_GUIDING
     auto sampleBsdf = [&](BsdfSample &sample) {
         const bool success = DeviceDispatch<bool>(material.sampleCallableIndex,
@@ -71,12 +69,13 @@ IndirectLighting(const KernelParams &params, const SampleState *sampleState, uin
     const bool success =
         SampleGuiding(sample, params.pathGuiding, position, sampleBsdf, evalBsdf, rng.Uniform3D());
 #else
-    const bool success = DeviceDispatch<bool>(material.sampleCallableIndex,
-                                              &params,
-                                              &closureInfo,
-                                              viewDirection,
-                                              &sample,
-                                              Vec3f(rng.Uniform(), rng.Uniform2D()));
+    const bool success = SampleMaterial(params,
+                                        closureInfo,
+                                        viewDirection,
+                                        sample,
+                                        Vec3f(rng.Uniform(), rng.Uniform2D()),
+                                        scene,
+                                        handle);
 #endif
 
     sampleState->WriteRNG(sampleIndex, rng);
@@ -92,9 +91,10 @@ IndirectLighting(const KernelParams &params, const SampleState *sampleState, uin
 #if defined(YBI_ENABLE_PATH_GUIDING)
     const double russianRouletteCorrectionFactor = UpdateRussianRouletteCorrectionFactor(
         sampleState->ReadRussianRouletteCorrectionFactor(sampleIndex), sample);
-    sampleState->WriteRussianRouletteCorrectionFactor(sampleIndex, russianRouletteCorrectionFactor);
-    const float survivalProbability = float(Min(
-        double(throughput.MaxComponent()) * etaScale * russianRouletteCorrectionFactor, 1.0));
+    sampleState->WriteRussianRouletteCorrectionFactor(sampleIndex,
+                                                      russianRouletteCorrectionFactor);
+    const float survivalProbability = float(
+        Min(double(throughput.MaxComponent()) * etaScale * russianRouletteCorrectionFactor, 1.0));
 #else
     const float survivalProbability = (throughput * etaScale).MaxComponent();
 #endif
