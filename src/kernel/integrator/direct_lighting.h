@@ -3,6 +3,7 @@
 #include "core/math.h"
 #include "device/cuda_compat.h"
 #include "kernel/backend/dispatch.h"
+#include "kernel/volume/hg.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/guiding/api.h"
 #endif

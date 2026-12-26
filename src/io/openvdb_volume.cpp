@@ -1,7 +1,7 @@
 #include "io/openvdb_volume.h"
 #include "core/assert.h"
 #include "core/vec3i.h"
-#include "kernel/volume_node.h"
+#include "kernel/volume/volume_node.h"
 #include "scene/volume.h"
 #include <filesystem>
 #include <memory>

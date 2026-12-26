@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kernel/volume_node.h"
+#include "kernel/volume/volume_node.h"
 #include <memory>
 #include <vector>
 

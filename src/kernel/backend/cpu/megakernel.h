@@ -14,6 +14,7 @@
 #endif
 #include "kernel/launch/kernel_params.h"
 #include "kernel/state/types.h"
+#include "kernel/volume/hg.h"
 
 namespace ybi
 {

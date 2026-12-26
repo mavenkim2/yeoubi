@@ -2,7 +2,7 @@
 
 #include "core/math.h"
 #include "kernel/scene.h"
-#include "kernel/volume_node.h"
+#include "kernel/volume/volume_node.h"
 #include <cmath>
 #include <nanovdb/NanoVDB.h>
 

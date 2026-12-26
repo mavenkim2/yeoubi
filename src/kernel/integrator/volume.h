@@ -5,42 +5,10 @@
 #include "core/vec3f.h"
 #include "device/cuda_compat.h"
 #include "kernel/launch/kernel_params.h"
-#include "kernel/volume_iterator.h"
+#include "kernel/volume/volume_iterator.h"
 
 namespace ybi
 {
-
-YBI_GPU float HenyeyGreenstein(float cosTheta, float g)
-{
-    float denom = 1.f + Sqr(g) + 2.f * g * cosTheta;
-
-    return (1.f - Sqr(g)) / (4.f * YBI_PI * denom * Sqrt(denom));
-}
-
-YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u)
-{
-    float cosTheta;
-    if (Abs(g) < 1e-3f)
-        cosTheta = 1 - 2 * u[0];
-    else
-        cosTheta = -1 / (2 * g) * (1 + Sqr(g) - Sqr((1 - Sqr(g)) / (1 + g - 2 * g * u[0])));
-
-    float sinTheta = Sqrt(1 - Sqr(cosTheta));
-    float phi = YBI_TWO_PI * u[1];
-
-    Vec3f tangent, bitangent;
-    BuildOrthonormalBasis(wo, tangent, bitangent);
-    OrthonormalBasis basis(tangent, bitangent, wo);
-
-    Vec3f wi = basis.LocalToWorld(Vec3f(sinTheta * Cos(phi), sinTheta * Sin(phi), cosTheta));
-
-    // if (pdf)
-    // {
-    //     *pdf = HenyeyGreenstein(cosTheta, g);
-    // }
-
-    return wi;
-}
 
 // TODO: only works on CPU currently
 // NOTE: returns false if ray does not intersect the AABB over all volumes, true otherwise
