@@ -280,6 +280,8 @@ BVHHandle CPUDevice::BuildInstancesBVH(const Array<Instance> &instances,
     }
 
     rtcSetGeometryInstancedScenes(geometry, scenes.data(), scenes.size());
+    rtcSetGeometryUserData(geometry, const_cast<Instance *>(instances.data()));
+
     uint32_t *indices = static_cast<uint32_t *>(rtcSetNewGeometryBuffer(
         geometry, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT, sizeof(uint32_t), instances.size()));
 

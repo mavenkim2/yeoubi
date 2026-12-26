@@ -9,27 +9,30 @@
 #elif defined(__CUDACC__)
 #error "Ray tracing requires OptiX; CUDA-only ray tracing is not implemented."
 #else
-#error "Ray tracing requires OptiX device compilation; no supported ray-tracing backend is active."
+#include "kernel/backend/cpu/ray_tracing.h"
 #endif
 
 namespace ybi
 {
 
-YBI_GPU IntersectionInfo TraceRay(uint64_t bvhHandle,
-                                  const Vec3f &rayOrigin,
-                                  const Vec3f &rayDirection,
-                                  float tMin,
-                                  float tMax)
+YBI_GPU IntersectionInfo TraceRay(
+    uint64_t bvhHandle, const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMin, float tMax)
 {
-    return TraceOptixRay(bvhHandle, rayOrigin, rayDirection, tMin, tMax);
+    if (bvhHandle)
+    {
+        return DeviceTraceRay(bvhHandle, rayOrigin, rayDirection, tMin, tMax);
+    }
+
+    IntersectionInfo info = {};
+    info.type = INTERSECTION_TYPE_NONE;
+    info.t = tMax;
+    return info;
 }
 
-YBI_GPU bool TraceVisibility(uint64_t bvhHandle,
-                             const Vec3f &rayOrigin,
-                             const Vec3f &rayDirection,
-                             float tMax)
+YBI_GPU bool
+TraceVisibility(uint64_t bvhHandle, const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMax)
 {
-    return TraceOptixVisibility(bvhHandle, rayOrigin, rayDirection, tMax);
+    return DeviceTraceVisibility(bvhHandle, rayOrigin, rayDirection, tMax);
 }
 
 } // namespace ybi

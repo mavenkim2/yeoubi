@@ -9,10 +9,12 @@
 namespace ybi
 {
 
-YBI_GPU IntersectionInfo TraceOptixRay(
+YBI_GPU IntersectionInfo DeviceTraceRay(
     uint64_t bvhHandle, const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMin, float tMax)
 {
-    IntersectionInfo info{};
+    IntersectionInfo info = {};
+    info.t = tMax;
+
     const uint64_t ptr = reinterpret_cast<uint64_t>(&info);
     uint32_t low = static_cast<uint32_t>(ptr);
     uint32_t high = static_cast<uint32_t>(ptr >> 32u);
@@ -34,10 +36,10 @@ YBI_GPU IntersectionInfo TraceOptixRay(
     return info;
 }
 
-YBI_GPU bool TraceOptixVisibility(uint64_t bvhHandle,
-                                  const Vec3f &rayOrigin,
-                                  const Vec3f &rayDirection,
-                                  float tMax)
+YBI_GPU bool DeviceTraceVisibility(uint64_t bvhHandle,
+                                   const Vec3f &rayOrigin,
+                                   const Vec3f &rayDirection,
+                                   float tMax)
 {
     if (tMax <= 0.f)
         return false;
