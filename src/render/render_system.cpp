@@ -1189,6 +1189,7 @@ void GeometryManager::UpdateVolumes(Device *device,
     const Volume &volume = container->volumes.front();
     deviceScene->volume = {volume.grid.get(),
                            volume.nodes.data(),
+                           volume.volumeFromWorld,
                            volume.boundsMin,
                            volume.boundsMax,
                            volume.densityScale};

@@ -154,6 +154,7 @@ struct DeviceVolume
 {
     const void *grid;
     const VolumeNode *nodes;
+    AffineTransform volumeFromWorld;
     Vec3f boundsMin;
     Vec3f boundsMax;
     float densityScale;

@@ -1869,8 +1869,15 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
         for (pxr::UsdPrim vol : data.volumes)
         {
             YBI_ASSERT(container->volumes.empty());
-            container->volumes.emplace_back();
-            ProcessVolume(container->volumes[0], vol);
+            const AffineTransform worldFromVolume =
+                ConvertAffineTransform(xformCache.GetLocalToWorldTransform(vol));
+            Volume &volume = container->volumes.emplace_back();
+            if (!worldFromVolume.TryInverse(&volume.volumeFromWorld))
+            {
+                fprintf(stderr, "Non-invertible volume transform: %s\n", vol.GetPath().GetText());
+                return nullptr;
+            }
+            ProcessVolume(volume, vol);
         }
     }
 #endif

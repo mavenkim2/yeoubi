@@ -11,7 +11,6 @@ namespace ybi
 {
 
 // TODO: only works on CPU currently
-// NOTE: returns false if ray does not intersect the AABB over all volumes, true otherwise
 template <typename SampleState>
 YBI_GPU bool
 VolumeRendering(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
@@ -27,7 +26,7 @@ VolumeRendering(const KernelParams &params, SampleState &sampleState, uint32_t s
     const Vec3f rayOrigin = sampleState.ReadRayOrigin(sampleIndex);
     RNG rng = sampleState.ReadRNG(sampleIndex);
     float currentT = sampleState.ReadT(sampleIndex);
-    Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
+    const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
 
     VolumeIterator iterator(volume);
 
@@ -61,39 +60,14 @@ VolumeRendering(const KernelParams &params, SampleState &sampleState, uint32_t s
             }
             u = rng.Uniform() * majorant;
 
-            float probMass = minorant;
-
-            // NOTE IMPORTANT: this only works when the minorant/majorant are strict bounds
-
-            // Control scatter
-            if (u < probMass)
+            if (u < minorant || u < iterator.GetDensity(newT))
             {
-                sampleState.WritePosition(sampleIndex, iterator.GetGlobalRayPosition(newT));
-                // sampleState.WriteRayDirection(sampleIndex, newRayDirection);
+                const Vec3f position = rayOrigin + iterator.GetGlobalT(newT) * rayDirection;
+                sampleState.WritePosition(sampleIndex, position);
                 scatter = true;
-
                 break;
             }
-
-            float density = iterator.GetDensity(newT);
-            probMass = density;
-
-            if (u < probMass)
-            {
-                // Scatter
-                // u /= scatterProb;
-
-                sampleState.WritePosition(sampleIndex, iterator.GetGlobalRayPosition(newT));
-                scatter = true;
-
-                break;
-            }
-            else
-            {
-                // u = (u - scatterProb) / (1 - scatterProb);
-                // Null scatter, keep stepping within cell
-                cellT = newT;
-            }
+            cellT = newT;
         }
 
         if (scatter)

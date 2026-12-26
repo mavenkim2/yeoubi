@@ -18,8 +18,9 @@ private:
     const Grid *grid;
     Grid::AccessorType accessor;
 
-    Vec3f globalBoundsMin;
-    Vec3f globalBoundsMax;
+    AffineTransform volumeFromWorld;
+    Vec3f boundsMin;
+    Vec3f boundsExtent;
     float densityScale;
 
     Vec3f gridRayOrigin;
@@ -37,23 +38,21 @@ private:
 public:
     VolumeIterator(const DeviceVolume &volume)
         : nodes(volume.nodes), grid(static_cast<const Grid *>(volume.grid)),
-          accessor(grid->getAccessor()), globalBoundsMin(volume.boundsMin),
-          globalBoundsMax(volume.boundsMax), densityScale(volume.densityScale)
+          accessor(grid->getAccessor()), volumeFromWorld(volume.volumeFromWorld),
+          boundsMin(volume.boundsMin), boundsExtent(volume.boundsMax - volume.boundsMin),
+          densityScale(volume.densityScale)
     {
     }
 
-    Vec3f GetGlobalRayPosition(float t) const
+    float GetGlobalT(float t) const
     {
-        float sampleT = cellStartT + t;
-        const Vec3f queryPos = gridRayOrigin + sampleT * gridRayDir;
-        Vec3f position = globalBoundsMin + (globalBoundsMax - globalBoundsMin) * queryPos;
-
-        return position;
+        return cellStartT + t;
     }
 
     float GetDensity(float t)
     {
-        Vec3f position = GetGlobalRayPosition(t);
+        const Vec3f queryPos = gridRayOrigin + GetGlobalT(t) * gridRayDir;
+        const Vec3f position = boundsMin + boundsExtent * queryPos;
 
         const auto p = grid->worldToIndex(nanovdb::Vec3f(position.x, position.y, position.z));
 
@@ -94,18 +93,10 @@ public:
         return nodeIndex;
     }
 
-    bool Init(Vec3f position, Vec3f rayDirection, float tMax)
+    bool Init(const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMax)
     {
-        int nodeIndex = 0;
-
-        const Vec3f globalBoundsExtent = globalBoundsMax - globalBoundsMin;
-
-        // Intersect ray with AABB to determine starting point
-        rayDirection /= globalBoundsExtent;
-        gridRayDir = rayDirection;
-
-        position -= globalBoundsMin;
-        position /= globalBoundsExtent;
+        gridRayOrigin = (volumeFromWorld.TransformPoint(rayOrigin) - boundsMin) / boundsExtent;
+        gridRayDir = volumeFromWorld.TransformVector(rayDirection) / boundsExtent;
 
         float tEntry = 0.f;
         float tLeave = tMax;
@@ -114,14 +105,14 @@ public:
         {
             if (gridRayDir[axis] == 0.f)
             {
-                if (position[axis] < 0.f || position[axis] > 1.f)
+                if (gridRayOrigin[axis] < 0.f || gridRayOrigin[axis] > 1.f)
                     return false;
 
                 continue;
             }
 
-            const float a = (0.f - position[axis]) / gridRayDir[axis];
-            const float b = (1.f - position[axis]) / gridRayDir[axis];
+            const float a = -gridRayOrigin[axis] / gridRayDir[axis];
+            const float b = (1.f - gridRayOrigin[axis]) / gridRayDir[axis];
 
             tEntry = Max(tEntry, Min(a, b));
             tLeave = Min(tLeave, Max(a, b));
@@ -130,7 +121,6 @@ public:
         if (tLeave <= tEntry)
             return false;
 
-        gridRayOrigin = position;
         cellStartT = tEntry;
         rayEndT = tLeave;
 
