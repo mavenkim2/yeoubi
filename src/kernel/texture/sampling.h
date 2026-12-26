@@ -6,14 +6,13 @@
 #ifdef __CUDA_ARCH__
 #include "kernel/backend/cuda/texture_sampling.h"
 #else
+#include "kernel/backend/cpu/texture_sampling.h"
 #endif
 
 namespace ybi
 {
 
-YBI_GPU float SampleDeviceTexture1D(uint64_t handle,
-                                    uint32_t width,
-                                    float u)
+YBI_GPU float SampleDeviceTexture1D(uint64_t handle, uint32_t width, float u)
 {
 #ifdef __CUDA_ARCH__
     return SampleCUDATexture1D(handle, u);
@@ -32,7 +31,7 @@ SampleDeviceTexture(uint64_t handle, TextureFormat format, float u, float v, uin
 #ifdef __CUDA_ARCH__
     return SampleCUDATexture(handle, format, u, v, layer);
 #else
-    return Vec4f(0.f);
+    return SampleCPUTexture(handle, format, u, v, layer);
 #endif
 }
 

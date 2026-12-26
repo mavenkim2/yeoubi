@@ -4,6 +4,7 @@
 #include "core/bit.h"
 #include "core/thread_context.h"
 #include "kernel/backend/cpu/kernel.h"
+#include "kernel/backend/cpu/texture_sampling.h"
 #include "kernel/backend/cpu/types.h"
 #include "scene/scene.h"
 #include "tbb/blocked_range2d.h"
@@ -410,20 +411,52 @@ bool CPUDevice::DispatchMegakernel(uint32_t width,
     return true;
 }
 
-DeviceTexture CPUDevice::CreateTexture(const DeviceTextureInfo &)
+DeviceTexture CPUDevice::CreateTexture(const DeviceTextureInfo &info)
 {
-    // TODO: actually implement this...
-#if 0
-    YBI_ASSERT(false && "CPUDevice::CreateTexture is not implemented yet");
-#endif
-    return {};
+    YBI_ASSERT(info.width > 0);
+    YBI_ASSERT(!(info.layers && info.depth));
+    YBI_ASSERT(info.mips <= 1);
+
+    const size_t height = Max(1u, info.height);
+    const size_t depth = Max(1u, Max(info.layers, info.depth));
+    const size_t bytes = size_t(info.width) * height * depth * GetTextureFormatSize(info.format);
+
+    auto buffer = AllocBytes(bytes);
+    if (!buffer)
+        return {};
+
+    auto descriptor = AllocBytes(sizeof(CPUTexture));
+    if (!descriptor)
+    {
+        FreeBytes(buffer);
+        return {};
+    }
+    const CPUTexture cpuTexture{buffer.Data(), info};
+    std::memcpy(descriptor.Data(), &cpuTexture, sizeof(cpuTexture));
+
+    DeviceTexture texture = {};
+    texture.array = buffer.Address();
+    texture.textureObject = descriptor.Address();
+    texture.info = info;
+
+    return texture;
 }
 
-void CPUDevice::DestroyTexture(DeviceTexture &)
+void CPUDevice::DestroyTexture(DeviceTexture &texture)
 {
-#if 0
-    YBI_ASSERT(false && "CPUDevice::DestroyTexture is not implemented yet");
-#endif
+    if (!texture.array)
+        return;
+
+    const DeviceTextureInfo &info = texture.info;
+    const size_t height = Max(1u, info.height);
+    const size_t depth = Max(1u, Max(info.layers, info.depth));
+    const size_t bytes = size_t(info.width) * height * depth * GetTextureFormatSize(info.format);
+
+    DeviceBuffer<std::byte> descriptor(texture.textureObject, sizeof(CPUTexture));
+    FreeBytes(descriptor);
+    DeviceBuffer<std::byte> buffer(texture.array, bytes);
+    FreeBytes(buffer);
+    texture = {};
 }
 
 std::unique_ptr<DeviceStream> CPUDevice::CreateDeviceStream()
@@ -452,9 +485,17 @@ void CPUDevice::WaitDeviceEvent(DeviceStream &, DeviceEvent &)
     YBI_ASSERT(false && "CPUDevice::WaitDeviceEvent is not implemented yet");
 }
 
-void CPUDevice::CopyToDevice3D(DeviceTexture &, const DeviceTextureCopyDesc &)
+void CPUDevice::CopyToDevice3D(DeviceTexture &texture, const DeviceTextureCopyDesc &copy)
 {
-    YBI_ASSERT(false && "CPUDevice::CopyToDevice3D is not implemented yet");
+    YBI_ASSERT(copy.depth == 1);
+    YBI_ASSERT(copy.srcRowPitch == copy.widthInBytes);
+    YBI_ASSERT(copy.dstX == 0 && copy.dstY == 0 && copy.dstZ == 0);
+    YBI_ASSERT(copy.widthInBytes ==
+               size_t(texture.info.width) * GetTextureFormatSize(texture.info.format));
+    YBI_ASSERT(copy.height == texture.info.height);
+
+    std::memcpy(
+        reinterpret_cast<void *>(texture.array), copy.src, copy.widthInBytes * copy.height);
 }
 
 void CPUDevice::CopyToDevice3DAsync(DeviceStream &, DeviceTexture &, const DeviceTextureCopyDesc &)
