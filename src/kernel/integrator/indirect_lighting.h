@@ -32,30 +32,18 @@ IndirectLighting(const KernelParams &params, const SampleState *sampleState, uin
     RNG rng = sampleState->ReadRNG(sampleIndex);
     BsdfSample sample;
 
-    // TODO: fix this later
-#ifdef YBI_ENABLE_PATH_GUIDING
     auto sampleBsdf = [&](BsdfSample &sample) {
-        const bool success = DeviceDispatch<bool>(material.sampleCallableIndex,
-                                                  &params,
-                                                  &closureInfo,
-                                                  viewDirection,
-                                                  &sample,
-                                                  Vec3f(rng.Uniform(), rng.Uniform2D()));
-        return success;
+        const Vec3f u(rng.Uniform(), rng.Uniform2D());
+        return SampleMaterial(params, handle, closureInfo, viewDirection, u, sample);
     };
+#ifdef YBI_ENABLE_PATH_GUIDING
     auto evalBsdf = [&](const Vec3f &direction) {
         BsdfSample sample{};
         BsdfEvaluationProperties properties;
 
-        const Vec3f bsdfCos = DeviceDispatch<Vec3f>(material.evaluateCallableIndex,
-                                                    &params,
-                                                    &closureInfo,
-                                                    viewDirection,
-                                                    direction,
-                                                    &properties);
+        const Vec3f bsdfCos = EvaluateMaterial(
+            params, handle, closureInfo, viewDirection, direction, sample.pdf, &properties);
         sample.direction = direction;
-        sample.pdf = DeviceDispatch<float>(
-            material.pdfCallableIndex, &params, &closureInfo, viewDirection, direction);
         if (sample.pdf > 0.f)
             sample.weight = bsdfCos / sample.pdf;
         // The current material evaluation callable supports continuous reflection.
@@ -69,13 +57,7 @@ IndirectLighting(const KernelParams &params, const SampleState *sampleState, uin
     const bool success =
         SampleGuiding(sample, params.pathGuiding, position, sampleBsdf, evalBsdf, rng.Uniform3D());
 #else
-    const bool success = SampleMaterial(params,
-                                        closureInfo,
-                                        viewDirection,
-                                        sample,
-                                        Vec3f(rng.Uniform(), rng.Uniform2D()),
-                                        scene,
-                                        handle);
+    const bool success = sampleBsdf(sample);
 #endif
 
     sampleState->WriteRNG(sampleIndex, rng);

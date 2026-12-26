@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/assert.h"
-#include "kernel/backend/dispatch.h"
+#include "kernel/bsdf/material_dispatch.h"
 #include "kernel/geometry/clustered_triangle.h"
 #include "kernel/geometry/triangle.h"
 #include "kernel/launch/kernel_params.h"
@@ -54,11 +54,7 @@ ShadeHit(const KernelParams &params, const SampleState *sampleState, uint32_t sa
     if (hasMaterial)
     {
         const MaterialHandle &handle = scene.materialHandles[materialIndex];
-        YBI_ASSERT(handle.type == MaterialHandleType::MaterialX);
-        const DeviceMaterial3 &materialXMaterial = scene.deviceMaterial3s[handle.index];
-
-        DeviceDispatch<void>(
-            materialXMaterial.initializeCallableIndex, &params, &closureInitializationInfo);
+        InitializeMaterial(params, handle, closureInitializationInfo);
         hasBsdf = true;
     }
 

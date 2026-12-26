@@ -1,8 +1,9 @@
 #pragma once
 
+#include "core/assert.h"
 #include "core/math.h"
 #include "device/cuda_compat.h"
-#include "kernel/backend/dispatch.h"
+#include "kernel/bsdf/material_dispatch.h"
 #include "kernel/volume/hg.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/guiding/api.h"
@@ -29,10 +30,6 @@ DirectLighting(const KernelParams &params, const SampleState *sampleState, uint3
     const uint32_t materialIndex = sampleState->ReadMaterialIndex(sampleIndex);
 
     const MaterialHandle &handle = scene.materialHandles[materialIndex];
-    if (handle.type != MaterialHandleType::MaterialX)
-        return;
-
-    const DeviceMaterial3 &material = scene.deviceMaterial3s[handle.index];
     const Vec3f position = sampleState->ReadPosition(sampleIndex);
     const Vec3f geometricNormal = sampleState->ReadGeometricNormal(sampleIndex);
     const Vec3f viewDirection = -sampleState->ReadRayDirection(sampleIndex);
@@ -49,18 +46,14 @@ DirectLighting(const KernelParams &params, const SampleState *sampleState, uint3
         BsdfEvaluationProperties properties;
         evaluationProperties = &properties;
 #endif
-        const Vec3f sampledLightBsdfWeight = DeviceDispatch<Vec3f>(
-            material.evaluateCallableIndex,
-            &params,
-            &closureInfo,
-            viewDirection,
-            lightSample.direction,
-            evaluationProperties);
-        const float sampledLightBsdfPdf = DeviceDispatch<float>(material.pdfCallableIndex,
-                                                                &params,
-                                                                &closureInfo,
-                                                                viewDirection,
-                                                                lightSample.direction);
+        float sampledLightBsdfPdf = 0.f;
+        const Vec3f sampledLightBsdfWeight = EvaluateMaterial(params,
+                                                              handle,
+                                                              closureInfo,
+                                                              viewDirection,
+                                                              lightSample.direction,
+                                                              sampledLightBsdfPdf,
+                                                              evaluationProperties);
         if (sampledLightBsdfWeight.MaxComponent() != 0.f)
         {
             Vec3f contribution(0.f);
