@@ -24,6 +24,7 @@ YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u, f
     else
         cosTheta = -1 / (2 * g) * (1 + Sqr(g) - Sqr((1 - Sqr(g)) / (1 + g - 2 * g * u[0])));
 
+    cosTheta = Clamp(cosTheta, -1.f, 1.f);
     float sinTheta = Sqrt(1 - Sqr(cosTheta));
     float phi = YBI_TWO_PI * u[1];
 
