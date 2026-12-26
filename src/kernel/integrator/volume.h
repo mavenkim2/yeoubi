@@ -14,7 +14,7 @@ namespace ybi
 // NOTE: returns false if ray does not intersect the AABB over all volumes, true otherwise
 template <typename SampleState>
 YBI_GPU bool
-VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
+VolumeRendering(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
     const DeviceVolume &volume = params.scene.volume;
 
@@ -24,10 +24,10 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
     // ln(1 - t) = -sigmay
     // ln(1-t) / -sigma = y
 
-    const Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
-    RNG rng = sampleState->ReadRNG(sampleIndex);
-    float currentT = sampleState->ReadT(sampleIndex);
-    Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
+    const Vec3f rayOrigin = sampleState.ReadRayOrigin(sampleIndex);
+    RNG rng = sampleState.ReadRNG(sampleIndex);
+    float currentT = sampleState.ReadT(sampleIndex);
+    Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
 
     VolumeIterator iterator(volume);
 
@@ -68,12 +68,8 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
             // Control scatter
             if (u < probMass)
             {
-                const float g = .877;
-                const Vec3f newRayDirection =
-                    SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
-
-                sampleState->WriteRayOrigin(sampleIndex, iterator.GetGlobalRayPosition(newT));
-                sampleState->WriteRayDirection(sampleIndex, newRayDirection);
+                sampleState.WritePosition(sampleIndex, iterator.GetGlobalRayPosition(newT));
+                // sampleState.WriteRayDirection(sampleIndex, newRayDirection);
                 scatter = true;
 
                 break;
@@ -87,14 +83,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
                 // Scatter
                 // u /= scatterProb;
 
-                // Sample new ray direction based on phase function
-                // TODO: stop hardcoding this
-                const float g = .877;
-                const Vec3f newRayDirection =
-                    SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D());
-
-                sampleState->WriteRayOrigin(sampleIndex, iterator.GetGlobalRayPosition(newT));
-                sampleState->WriteRayDirection(sampleIndex, newRayDirection);
+                sampleState.WritePosition(sampleIndex, iterator.GetGlobalRayPosition(newT));
                 scatter = true;
 
                 break;
@@ -114,7 +103,7 @@ VolumeRendering(const KernelParams &params, SampleState *sampleState, uint32_t s
         }
     } while (iterator.Next());
 
-    sampleState->WriteRNG(sampleIndex, rng);
+    sampleState.WriteRNG(sampleIndex, rng);
     return !escaped;
 }
 

@@ -3,6 +3,9 @@
 #include "kernel/geometry/triangle_info.h"
 #include "kernel/integrator/mis.h"
 #include "kernel/integrator/terminate_path.h"
+#if defined(YBI_ENABLE_OPENVDB) && !defined(__CUDACC__)
+#include "kernel/integrator/volume.h"
+#endif
 #include "kernel/launch/kernel_params.h"
 #include "kernel/light/envmap.h"
 #include "kernel/light/sample.h"
@@ -25,7 +28,28 @@ YBI_GPU void Intersect(const KernelParams &params, SampleState &sampleState, uin
     const uint32_t depth = sampleState.ReadDepth(sampleIndex);
 
     const IntersectionInfo info =
-        TraceRay(params.bvhHandle, rayOrigin, rayDirection, 0.f, 1.0e30f);
+        TraceRay(params.bvhHandle, rayOrigin, rayDirection, 0.f, FLOAT_INFINITY);
+
+// TODO: this should probably be in a different function for wavefront
+#if defined(YBI_ENABLE_OPENVDB) && !defined(__CUDACC__)
+    if (params.scene.volume.grid)
+    {
+        sampleState.WriteT(sampleIndex, info.t);
+
+        if (VolumeRendering(params, sampleState, sampleIndex))
+        {
+            if (depth >= static_cast<uint32_t>(Max(0, params.maxDepth)))
+            {
+                TerminatePath(params, sampleState, sampleIndex);
+                return;
+            }
+
+            sampleState.WriteType(sampleIndex, INTERSECTION_TYPE_VOLUME);
+            sampleState.WriteKernelType(sampleIndex, KERNEL_DIRECT_LIGHTING);
+            return;
+        }
+    }
+#endif
 
     if (info.type == INTERSECTION_TYPE_NONE)
     {

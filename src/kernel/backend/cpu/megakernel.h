@@ -4,18 +4,23 @@
 #include "kernel/backend/cpu/types.h"
 #include "kernel/film/accumulate.h"
 #include "kernel/integrator/generate_camera_ray.h"
+#include "kernel/integrator/intersect.h"
+#include "kernel/integrator/terminate_path.h"
+#include "kernel/launch/kernel_params.h"
+#include "kernel/light/sample.h"
+#include "kernel/raytracing/trace.h"
+#include "kernel/state/types.h"
+#include "kernel/volume/hg.h"
 
-#define YBI_ONLY_USE_NATIVE_MATERIAL 
+#define YBI_ONLY_USE_NATIVE_MATERIAL
+#include "kernel/integrator/direct_lighting.h"
 #include "kernel/integrator/indirect_lighting.h"
-#undef YBI_ONLY_USE_NATIVE_MATERIAL 
+#include "kernel/integrator/shade_hit.h"
+#undef YBI_ONLY_USE_NATIVE_MATERIAL
 
 #ifdef YBI_ENABLE_OPENVDB
 #include "kernel/integrator/volume.h"
-#include "kernel/light/visibility.h"
 #endif
-#include "kernel/launch/kernel_params.h"
-#include "kernel/state/types.h"
-#include "kernel/volume/hg.h"
 
 namespace ybi
 {
@@ -26,50 +31,76 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
     const KernelParams &kernelParams = *params->params;
 
     MegakernelSampleState state;
+    float closureData[MAX_CLOSURE_SIZE] = {};
+    state.closureData = closureData;
 
     GenerateCameraRay(kernelParams, state, params->outputSize, sampleIndex, params->pixel);
 
-#ifdef YBI_ENABLE_OPENVDB
+    // TODO: read the phase asymmetry from the volume.
+    const float g = 0.877f;
     state.WriteT(sampleIndex, FLOAT_INFINITY);
 
-    for (uint32_t depth = 0; depth < kernelParams.maxDepth; depth++)
+    for (;;)
     {
-        const Vec3f rayDirection = state.ReadRayDirection(sampleIndex);
-        bool intersectVolumes = VolumeRendering(kernelParams, &state, sampleIndex);
+        KernelType type = state.ReadKernelType(sampleIndex);
 
-        if (!intersectVolumes)
-        {
-            // TODO: stop hardcoding this
-            const Vec3f sky(0.03f, 0.07f, 0.23f);
-            Vec3f radiance = state.ReadRadiance(sampleIndex);
-            radiance += state.ReadThroughput(sampleIndex) * sky;
-            state.WriteRadiance(sampleIndex, radiance);
+        if (type == KERNEL_FINISHED)
             break;
+
+        switch (type)
+        {
+            case KERNEL_INTERSECT:
+            {
+                Intersect(kernelParams, state, sampleIndex);
+                break;
+            }
+            case KERNEL_SHADE_HIT:
+            {
+                ShadeHit(kernelParams, state, sampleIndex);
+                break;
+            }
+            case KERNEL_DIRECT_LIGHTING:
+            {
+                if (state.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME)
+                    DirectLightingVolume(kernelParams, state, sampleIndex, g);
+                else
+                    DirectLighting(kernelParams, state, sampleIndex);
+                break;
+            }
+            case KERNEL_INDIRECT_LIGHTING:
+            {
+                if (state.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME)
+                {
+                    RNG rng = state.ReadRNG(sampleIndex);
+
+                    float pdf;
+                    const Vec3f rayDirection = state.ReadRayDirection(sampleIndex);
+                    const Vec3f newRayDirection =
+                        SampleHenyeyGreenstein(-rayDirection, g, rng.Uniform2D(), &pdf);
+
+                    Vec3f volumePosition = state.ReadPosition(sampleIndex);
+
+                    state.WriteRayOrigin(sampleIndex, volumePosition);
+                    state.WriteRayDirection(sampleIndex, newRayDirection);
+                    state.WritePreviousBsdfPdf(sampleIndex, pdf);
+                    state.WritePreviousBsdfFlags(sampleIndex, 0u);
+                    state.WritePreviousSurfacePosition(sampleIndex, volumePosition);
+                    state.WriteRNG(sampleIndex, rng);
+                    state.WriteDepth(sampleIndex, state.ReadDepth(sampleIndex) + 1);
+                    state.WriteKernelType(sampleIndex, KERNEL_INTERSECT);
+                }
+                else
+                {
+                    IndirectLighting(kernelParams, state, sampleIndex);
+                }
+                break;
+            }
         }
-
-        // TODO: move this volume NEE out and stop hardcoding
-        const Vec3f sunDirection = Normalize(Vec3f(0.5826f, 0.7660f, 0.2717f));
-        const Vec3f sunRadiance(2.6f, 2.5f, 2.3f);
-
-        RNG rng = state.ReadRNG(sampleIndex);
-        const float Tr = TraceTransmittance(
-            kernelParams, state.ReadRayOrigin(sampleIndex), sunDirection, FLOAT_INFINITY, rng);
-        state.WriteRNG(sampleIndex, rng);
-        // TODO: don't hardcode g
-        float phase = HenyeyGreenstein(Dot(-rayDirection, sunDirection), .877);
-
-        Vec3f radiance = state.ReadRadiance(sampleIndex);
-        radiance += phase * Tr * sunRadiance * state.ReadThroughput(sampleIndex);
-        state.WriteRadiance(sampleIndex, radiance);
-
-        // Indirect lighting
-        // IndirectLighting(kernelParams, &state, sampleIndex);
     }
-#endif
 
     // TODO: move this out of here
     const uint32_t pixelIndex = state.ReadPixelIndex(sampleIndex);
-    kernelParams.kernelOutput[pixelIndex] = state.ReadRadiance(sampleIndex);
+    // kernelParams.kernelOutput[pixelIndex] = state.ReadRadiance(sampleIndex);
     Accumulate(kernelParams, pixelIndex);
 }
 

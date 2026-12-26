@@ -16,7 +16,7 @@ YBI_GPU float HenyeyGreenstein(float cosTheta, float g)
     return (1.f - Sqr(g)) / (4.f * YBI_PI * denom * Sqrt(denom));
 }
 
-YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u)
+YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u, float *pdf)
 {
     float cosTheta;
     if (Abs(g) < 1e-3f)
@@ -33,11 +33,11 @@ YBI_GPU Vec3f SampleHenyeyGreenstein(const Vec3f &wo, float g, const Vec2f &u)
 
     Vec3f wi = basis.LocalToWorld(Vec3f(sinTheta * Cos(phi), sinTheta * Sin(phi), cosTheta));
 
-    // if (pdf)
-    // {
-    //     *pdf = HenyeyGreenstein(cosTheta, g);
-    // }
+    if (pdf)
+    {
+        *pdf = HenyeyGreenstein(cosTheta, g);
+    }
 
     return wi;
 }
-}
+} // namespace ybi
