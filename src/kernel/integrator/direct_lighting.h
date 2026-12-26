@@ -110,7 +110,6 @@ YBI_GPU void DirectLightingVolume(const KernelParams &params,
     LightSample lightSample;
     if (SampleLight(params.scene, position, Vec3f(rng.Uniform(), rng.Uniform2D()), lightSample))
     {
-        // Volume events have no surface normal or origin offset.
         const float tMax = ShadowRayTMax(lightSample.distance);
         const float transmittance =
             TraceTransmittance(params, position, lightSample.direction, tMax, rng);

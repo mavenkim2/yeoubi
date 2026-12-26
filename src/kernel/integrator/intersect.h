@@ -15,8 +15,7 @@ namespace ybi
 {
 
 template <typename SampleState>
-YBI_GPU void
-Intersect(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
+YBI_GPU void Intersect(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
     Vec3f rayOrigin = sampleState.ReadRayOrigin(sampleIndex);
     const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);

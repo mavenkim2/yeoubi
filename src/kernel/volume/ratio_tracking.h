@@ -7,11 +7,8 @@
 namespace ybi
 {
 
-inline float RatioTracking(const DeviceVolume &volume,
-                           const Vec3f &origin,
-                           const Vec3f &direction,
-                           float tMax,
-                           RNG &rng)
+inline float RatioTracking(
+    const DeviceVolume &volume, const Vec3f &origin, const Vec3f &direction, float tMax, RNG &rng)
 {
     VolumeIterator iterator(volume);
     if (!iterator.Init(origin, direction, tMax))
@@ -24,7 +21,6 @@ inline float RatioTracking(const DeviceVolume &volume,
         const float residualMajorant = iterator.GetMajorant() - minorant;
         const float endT = iterator.GetEndT();
 
-        // Integrate the constant part exactly and track only the residual density.
         transmittance *= Exp(-minorant * endT);
         if (transmittance == 0.f)
             return 0.f;
