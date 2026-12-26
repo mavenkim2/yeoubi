@@ -30,6 +30,7 @@ enum IntersectionType
 {
     INTERSECTION_TYPE_NONE = 0,
     INTERSECTION_TYPE_TRIANGLE = 1,
+    INTERSECTION_TYPE_VOLUME = 2,
 };
 
 struct IntersectionInfo

@@ -57,7 +57,12 @@ DirectLighting(const KernelParams &params, SampleState &sampleState, uint32_t sa
         if (sampledLightBsdfWeight.MaxComponent() != 0.f)
         {
             Vec3f contribution(0.f);
-            if (IsLightSampleVisible(params.bvhHandle, lightSample, position, geometricNormal))
+            Vec3f origin, direction;
+            float tMax;
+            float transmittance = 0.f;
+            if (PrepareShadowRay(lightSample, position, geometricNormal, origin, direction, tMax))
+                transmittance = TraceTransmittance(params, origin, direction, tMax, rng);
+            if (transmittance > 0.f)
             {
                 float continuationPdf = sampledLightBsdfPdf;
 #if defined(YBI_ENABLE_PATH_GUIDING)
@@ -66,7 +71,7 @@ DirectLighting(const KernelParams &params, SampleState &sampleState, uint32_t sa
 #endif
                 const float misWeight = PowerHeuristic(lightSample.pdf, continuationPdf);
                 contribution = throughput * lightSample.radiance * sampledLightBsdfWeight *
-                               misWeight / lightSample.pdf;
+                               transmittance * misWeight / lightSample.pdf;
                 radiance += contribution;
             }
 #if defined(YBI_ENABLE_PATH_GUIDING)
@@ -87,6 +92,41 @@ DirectLighting(const KernelParams &params, SampleState &sampleState, uint32_t sa
 
     sampleState.WriteRNG(sampleIndex, rng);
     sampleState.WriteRadiance(sampleIndex, radiance);
+}
+
+template <typename SampleState>
+YBI_GPU void DirectLightingVolume(const KernelParams &params,
+                                  SampleState &sampleState,
+                                  uint32_t sampleIndex,
+                                  float g)
+{
+    YBI_ASSERT(sampleState.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME);
+    sampleState.WriteKernelType(sampleIndex, KERNEL_INDIRECT_LIGHTING);
+    if (GetLightCount(params.scene) == 0)
+        return;
+
+    const Vec3f position = sampleState.ReadPosition(sampleIndex);
+    RNG rng = sampleState.ReadRNG(sampleIndex);
+    LightSample lightSample;
+    if (SampleLight(params.scene, position, Vec3f(rng.Uniform(), rng.Uniform2D()), lightSample))
+    {
+        // Volume events have no surface normal or origin offset.
+        const float tMax = ShadowRayTMax(lightSample.distance);
+        const float transmittance =
+            TraceTransmittance(params, position, lightSample.direction, tMax, rng);
+        if (transmittance > 0.f)
+        {
+            const Vec3f viewDirection = -sampleState.ReadRayDirection(sampleIndex);
+            const float phase = HenyeyGreenstein(Dot(viewDirection, lightSample.direction), g);
+            const float misWeight = PowerHeuristic(lightSample.pdf, phase);
+            const Vec3f contribution = sampleState.ReadThroughput(sampleIndex) *
+                                       lightSample.radiance * phase * transmittance * misWeight /
+                                       lightSample.pdf;
+            sampleState.WriteRadiance(sampleIndex,
+                                      sampleState.ReadRadiance(sampleIndex) + contribution);
+        }
+    }
+    sampleState.WriteRNG(sampleIndex, rng);
 }
 
 } // namespace ybi
