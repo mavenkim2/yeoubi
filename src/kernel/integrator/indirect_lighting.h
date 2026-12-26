@@ -17,7 +17,7 @@ namespace ybi
 
 template <typename SampleState>
 YBI_GPU void
-IndirectLighting(const KernelParams &params, const SampleState *sampleState, uint32_t sampleIndex)
+IndirectLighting(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
 {
     const uint32_t depth = sampleState->ReadDepth(sampleIndex);
 

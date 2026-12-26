@@ -69,7 +69,7 @@ extern "C" __global__ void __raygen__shade_hit()
         return;
 
     const uint32_t sampleIndex = params.sampleIndices[threadIndex];
-    ShadeHit(params, &params.sampleState, sampleIndex);
+    ShadeHit(params, params.sampleState, sampleIndex);
 }
 
 extern "C" __global__ void __raygen__direct_lighting()

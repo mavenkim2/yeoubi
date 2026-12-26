@@ -8,7 +8,7 @@ namespace ybi
 
 template <typename SampleState>
 YBI_GPU void TerminatePath(const KernelParams &params,
-                           const SampleState *sampleState,
+                           SampleState *sampleState,
                            uint32_t sampleIndex,
                            const Vec3f &radiance)
 {
@@ -23,7 +23,7 @@ YBI_GPU void TerminatePath(const KernelParams &params,
 
 template <typename SampleState>
 YBI_GPU void
-TerminatePath(const KernelParams &params, const SampleState *sampleState, uint32_t sampleIndex)
+TerminatePath(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
 {
     TerminatePath(params, sampleState, sampleIndex, sampleState->ReadRadiance(sampleIndex));
 }

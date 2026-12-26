@@ -39,13 +39,12 @@ YBI_GPU void GetShadingInfo(const DeviceScene &deviceScene,
 }
 
 template <typename SampleState>
-YBI_GPU void
-ShadeHit(const KernelParams &params, const SampleState *sampleState, uint32_t sampleIndex)
+YBI_GPU void ShadeHit(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
     const DeviceScene &scene = params.scene;
-    const uint32_t materialIndex = sampleState->ReadMaterialIndex(sampleIndex);
+    const uint32_t materialIndex = sampleState.ReadMaterialIndex(sampleIndex);
     ClosureInitializationInfo closureInitializationInfo =
-        sampleState->ReadClosureInitializationInfo(sampleIndex);
+        sampleState.ReadClosureInitializationInfo(sampleIndex);
 
     bool passedAlphaTest = true;
     bool hasBsdf = false;
@@ -60,25 +59,25 @@ ShadeHit(const KernelParams &params, const SampleState *sampleState, uint32_t sa
 
     if (!hasMaterial || !hasBsdf || !passedAlphaTest)
     {
-        const Vec3f position = sampleState->ReadPosition(sampleIndex);
-        const Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
-        Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
-        Vec3f geometricNormal = sampleState->ReadGeometricNormal(sampleIndex);
-        uint32_t depth = sampleState->ReadDepth(sampleIndex);
+        const Vec3f position = sampleState.ReadPosition(sampleIndex);
+        const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
+        Vec3f rayOrigin = sampleState.ReadRayOrigin(sampleIndex);
+        Vec3f geometricNormal = sampleState.ReadGeometricNormal(sampleIndex);
+        uint32_t depth = sampleState.ReadDepth(sampleIndex);
 
         if (Dot(geometricNormal, rayDirection) > 0.f)
             geometricNormal = -geometricNormal;
 
         rayOrigin = OffsetRayOrigin(position, -geometricNormal);
         depth++;
-        sampleState->WriteKernelType(sampleIndex, KERNEL_INTERSECT);
-        sampleState->WriteRayOrigin(sampleIndex, rayOrigin);
-        sampleState->WriteDepth(sampleIndex, depth);
+        sampleState.WriteKernelType(sampleIndex, KERNEL_INTERSECT);
+        sampleState.WriteRayOrigin(sampleIndex, rayOrigin);
+        sampleState.WriteDepth(sampleIndex, depth);
         // return;
     }
     else
     {
-        sampleState->WriteKernelType(sampleIndex, KERNEL_DIRECT_LIGHTING);
+        sampleState.WriteKernelType(sampleIndex, KERNEL_DIRECT_LIGHTING);
     }
 }
 
