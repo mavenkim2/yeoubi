@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/frame.h"
+#include "kernel/sampling/mapping.h"
 #if defined(YBI_ONLY_USE_MATERIALX) || defined(YBI_USE_MATERIALX)
 #define YBI_COMPILE_MATERIALX
 #endif
@@ -85,9 +87,26 @@ YBI_GPU bool SampleNative(const KernelParams &params,
                           BsdfSample &sample)
 {
     YBI_ASSERT(handle.type == MaterialHandleType::Ybi);
-    const DeviceNativeMaterial &material = params.scene.deviceNativeMaterial[handle.index];
+    // const DeviceNativeMaterial &material = params.scene.deviceNativeMaterial[handle.index];
 
-    return true;
+    Vec3f n = closureInfo.shadingNormal;
+    if (Dot(n, viewDirection) < 0.f)
+        n = -n;
+
+    Vec3f tangent, bitangent;
+    BuildOrthonormalBasis(n, tangent, bitangent);
+    const OrthonormalBasis frame(tangent, bitangent, n);
+
+    const Vec3f local = SampleCosineHemisphere(u.Xy());
+
+    sample.direction = frame.LocalToWorld(local);
+    sample.weight = Vec3f(0.5f);
+    sample.pdf = local.z * YBI_RCP_PI;
+    sample.eta = 1.f;
+    sample.flags = BSDF_REFLECTION | BSDF_DIFFUSE;
+    sample.sampledRoughness = 1.f;
+
+    return sample.pdf > 0.f;
 }
 
 YBI_GPU Vec3f EvaluateNative(const KernelParams &params,
@@ -99,9 +118,23 @@ YBI_GPU Vec3f EvaluateNative(const KernelParams &params,
                              BsdfEvaluationProperties *properties = nullptr)
 {
     YBI_ASSERT(handle.type == MaterialHandleType::Ybi);
-    const DeviceNativeMaterial &material = params.scene.deviceNativeMaterial[handle.index];
+    // const DeviceNativeMaterial &material = params.scene.deviceNativeMaterial[handle.index];
 
-    return Vec3f(0.f);
+    // TODO: currently diffuse only
+    Vec3f n = closureInfo.shadingNormal;
+    if (Dot(n, viewDirection) < 0.f)
+        n = -n;
+
+    const float cosTheta = Max(0.f, Dot(n, lightDirection));
+    pdf = cosTheta * YBI_RCP_PI;
+
+    if (properties && pdf > 0.f)
+    {
+        properties->flags |= BSDF_REFLECTION | BSDF_DIFFUSE;
+        properties->maxRoughness = 1.f;
+    }
+
+    return Vec3f(0.5f) * pdf;
 }
 
 YBI_GPU bool SampleMaterial(const KernelParams &params,
