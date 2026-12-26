@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/assert.h"
 #include "core/vec3f.h"
 #include "device/cuda_compat.h"
 #include "kernel/state/types.h"
@@ -32,6 +33,11 @@ YBI_GPU IntersectionInfo TraceRay(
 YBI_GPU bool
 TraceVisibility(uint64_t bvhHandle, const Vec3f &rayOrigin, const Vec3f &rayDirection, float tMax)
 {
+    YBI_ASSERT(tMax > 0.f);
+
+    if (!bvhHandle)
+        return true;
+
     return DeviceTraceVisibility(bvhHandle, rayOrigin, rayDirection, tMax);
 }
 

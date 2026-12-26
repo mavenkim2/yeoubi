@@ -73,7 +73,28 @@ YBI_GPU bool DeviceTraceVisibility(uint64_t bvhHandle,
                                    const Vec3f &rayDirection,
                                    float tMax)
 {
+#ifdef YBI_ENABLE_EMBREE
+    RTCScene scene = reinterpret_cast<RTCScene>(bvhHandle);
+
+    RTCRay ray = {};
+    ray.org_x = rayOrigin.x;
+    ray.org_y = rayOrigin.y;
+    ray.org_z = rayOrigin.z;
+    ray.dir_x = rayDirection.x;
+    ray.dir_y = rayDirection.y;
+    ray.dir_z = rayDirection.z;
+    ray.tnear = 0.f;
+    ray.tfar = tMax;
+    ray.mask = ~0u;
+
+    rtcOccluded1(scene, &ray);
+
+    return ray.tfar >= 0.f;
+
+#else
+#error CPU currently requires embree support.
     return true;
+#endif
 }
 
 } // namespace ybi
