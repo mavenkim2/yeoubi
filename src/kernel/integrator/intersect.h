@@ -16,14 +16,14 @@ namespace ybi
 
 template <typename SampleState>
 YBI_GPU void
-Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t sampleIndex)
+Intersect(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
-    Vec3f rayOrigin = sampleState->ReadRayOrigin(sampleIndex);
-    const Vec3f rayDirection = sampleState->ReadRayDirection(sampleIndex);
-    RayCone rayCone = sampleState->ReadRayCone(sampleIndex);
-    Vec3f radiance = sampleState->ReadRadiance(sampleIndex);
-    const Vec3f throughput = sampleState->ReadThroughput(sampleIndex);
-    const uint32_t depth = sampleState->ReadDepth(sampleIndex);
+    Vec3f rayOrigin = sampleState.ReadRayOrigin(sampleIndex);
+    const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
+    RayCone rayCone = sampleState.ReadRayCone(sampleIndex);
+    Vec3f radiance = sampleState.ReadRadiance(sampleIndex);
+    const Vec3f throughput = sampleState.ReadThroughput(sampleIndex);
+    const uint32_t depth = sampleState.ReadDepth(sampleIndex);
 
     const IntersectionInfo info =
         TraceRay(params.bvhHandle, rayOrigin, rayDirection, 0.f, 1.0e30f);
@@ -31,9 +31,9 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
     if (info.type == INTERSECTION_TYPE_NONE)
     {
         Vec3f environment(0.f);
-        const float previousBsdfPdf = sampleState->ReadPreviousBsdfPdf(sampleIndex);
+        const float previousBsdfPdf = sampleState.ReadPreviousBsdfPdf(sampleIndex);
         const bool useMIS = previousBsdfPdf > 0.f &&
-                            !(sampleState->ReadPreviousBsdfFlags(sampleIndex) & BSDF_DELTA);
+                            !(sampleState.ReadPreviousBsdfFlags(sampleIndex) & BSDF_DELTA);
         for (uint32_t lightIndex = 0; lightIndex < params.scene.numEnvmapLights; lightIndex++)
         {
             const float misWeight =
@@ -47,7 +47,7 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
         const Vec3f contribution = throughput * environment;
         radiance += contribution;
 #if defined(YBI_ENABLE_PATH_GUIDING)
-        const int recordIndex = sampleState->ReadRadianceRecordIndex(sampleIndex);
+        const int recordIndex = sampleState.ReadRadianceRecordIndex(sampleIndex);
         params.radianceRecorder.RecordEmission(recordIndex, contribution);
 #endif
         TerminatePath(params, sampleState, sampleIndex, radiance);
@@ -60,7 +60,8 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
         if (object.lightIndex < 0)
         {
             params.radianceRecorder.RecordDistance(
-                sampleState->ReadRadianceRecordIndex(sampleIndex), rayOrigin + info.t * rayDirection);
+                sampleState.ReadRadianceRecordIndex(sampleIndex),
+                rayOrigin + info.t * rayDirection);
         }
 #endif
         if (object.lightIndex >= 0)
@@ -73,21 +74,21 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
             if (localRayDirection.z > 0.f)
             {
                 float misWeight = 1.f;
-                const float previousBsdfPdf = sampleState->ReadPreviousBsdfPdf(sampleIndex);
+                const float previousBsdfPdf = sampleState.ReadPreviousBsdfPdf(sampleIndex);
                 if (previousBsdfPdf > 0.f &&
-                    !(sampleState->ReadPreviousBsdfFlags(sampleIndex) & BSDF_DELTA))
+                    !(sampleState.ReadPreviousBsdfFlags(sampleIndex) & BSDF_DELTA))
                 {
                     const float lightPdf =
                         PDFLight(params.scene,
                                  static_cast<uint32_t>(object.lightIndex),
-                                 sampleState->ReadPreviousSurfacePosition(sampleIndex),
+                                 sampleState.ReadPreviousSurfacePosition(sampleIndex),
                                  lightHitPosition);
                     misWeight = PowerHeuristic(previousBsdfPdf, lightPdf);
                 }
                 const Vec3f contribution = throughput * light.radiance * misWeight;
                 radiance += contribution;
 #if defined(YBI_ENABLE_PATH_GUIDING)
-                const int recordIndex = sampleState->ReadRadianceRecordIndex(sampleIndex);
+                const int recordIndex = sampleState.ReadRadianceRecordIndex(sampleIndex);
                 params.radianceRecorder.RecordDistance(recordIndex, lightHitPosition);
                 params.radianceRecorder.RecordEmission(recordIndex, contribution);
 #endif
@@ -101,7 +102,7 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
                 lightNormal = -lightNormal;
             }
             rayOrigin = OffsetRayOrigin(lightHitPosition, lightNormal);
-            sampleState->WriteKernelType(sampleIndex, KERNEL_INTERSECT);
+            sampleState.WriteKernelType(sampleIndex, KERNEL_INTERSECT);
         }
         else if (depth >= static_cast<uint32_t>(Max(0, params.maxDepth)))
         {
@@ -126,15 +127,15 @@ Intersect(const KernelParams &params, const SampleState *sampleState, uint32_t s
                 UpdateSecondaryRayCone(rayCone, rayDirection, info.t, triangleInfo, surfaceInfo);
             }
 
-            sampleState->WriteIntersection(sampleIndex, info);
-            sampleState->WriteTriangleInfo(sampleIndex, surfaceInfo);
-            sampleState->WriteKernelType(sampleIndex, KERNEL_SHADE_HIT);
+            sampleState.WriteIntersection(sampleIndex, info);
+            sampleState.WriteTriangleInfo(sampleIndex, surfaceInfo);
+            sampleState.WriteKernelType(sampleIndex, KERNEL_SHADE_HIT);
         }
     }
 
-    sampleState->WriteRayOrigin(sampleIndex, rayOrigin);
-    sampleState->WriteRayCone(sampleIndex, rayCone);
-    sampleState->WriteRadiance(sampleIndex, radiance);
+    sampleState.WriteRayOrigin(sampleIndex, rayOrigin);
+    sampleState.WriteRayCone(sampleIndex, rayCone);
+    sampleState.WriteRadiance(sampleIndex, radiance);
 }
 
 } // namespace ybi

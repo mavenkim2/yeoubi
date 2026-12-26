@@ -19,24 +19,24 @@ namespace ybi
 
 template <typename SampleState>
 YBI_GPU void
-DirectLighting(const KernelParams &params, const SampleState *sampleState, uint32_t sampleIndex)
+DirectLighting(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
-    sampleState->WriteKernelType(sampleIndex, KERNEL_INDIRECT_LIGHTING);
+    sampleState.WriteKernelType(sampleIndex, KERNEL_INDIRECT_LIGHTING);
 
     const DeviceScene &scene = params.scene;
     if (GetLightCount(scene) == 0)
         return;
 
-    const uint32_t materialIndex = sampleState->ReadMaterialIndex(sampleIndex);
+    const uint32_t materialIndex = sampleState.ReadMaterialIndex(sampleIndex);
 
     const MaterialHandle &handle = scene.materialHandles[materialIndex];
-    const Vec3f position = sampleState->ReadPosition(sampleIndex);
-    const Vec3f geometricNormal = sampleState->ReadGeometricNormal(sampleIndex);
-    const Vec3f viewDirection = -sampleState->ReadRayDirection(sampleIndex);
-    const Vec3f throughput = sampleState->ReadThroughput(sampleIndex);
-    Vec3f radiance = sampleState->ReadRadiance(sampleIndex);
-    RNG rng = sampleState->ReadRNG(sampleIndex);
-    const ClosureEvaluationInfo closureInfo = sampleState->ReadClosureEvaluationInfo(sampleIndex);
+    const Vec3f position = sampleState.ReadPosition(sampleIndex);
+    const Vec3f geometricNormal = sampleState.ReadGeometricNormal(sampleIndex);
+    const Vec3f viewDirection = -sampleState.ReadRayDirection(sampleIndex);
+    const Vec3f throughput = sampleState.ReadThroughput(sampleIndex);
+    Vec3f radiance = sampleState.ReadRadiance(sampleIndex);
+    RNG rng = sampleState.ReadRNG(sampleIndex);
+    const ClosureEvaluationInfo closureInfo = sampleState.ReadClosureEvaluationInfo(sampleIndex);
 
     LightSample lightSample;
     if (SampleLight(scene, position, Vec3f(rng.Uniform(), rng.Uniform2D()), lightSample))
@@ -70,9 +70,9 @@ DirectLighting(const KernelParams &params, const SampleState *sampleState, uint3
                 radiance += contribution;
             }
 #if defined(YBI_ENABLE_PATH_GUIDING)
-            const int parentRecordIndex = sampleState->ReadRadianceRecordIndex(sampleIndex);
+            const int parentRecordIndex = sampleState.ReadRadianceRecordIndex(sampleIndex);
             params.radianceRecorder.RecordDirectSample(position,
-                                                       sampleState->ReadShadingNormal(sampleIndex),
+                                                       sampleState.ReadShadingNormal(sampleIndex),
                                                        lightSample.direction,
                                                        parentRecordIndex,
                                                        throughput * sampledLightBsdfWeight /
@@ -85,8 +85,8 @@ DirectLighting(const KernelParams &params, const SampleState *sampleState, uint3
         }
     }
 
-    sampleState->WriteRNG(sampleIndex, rng);
-    sampleState->WriteRadiance(sampleIndex, radiance);
+    sampleState.WriteRNG(sampleIndex, rng);
+    sampleState.WriteRadiance(sampleIndex, radiance);
 }
 
 } // namespace ybi

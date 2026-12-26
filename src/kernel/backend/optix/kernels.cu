@@ -59,7 +59,7 @@ extern "C" __global__ void __raygen__intersect()
     // Initial camera batches occupy contiguous state slots.
     const uint32_t sampleIndex =
         params.sampleIndices ? params.sampleIndices[threadIndex] : threadIndex;
-    Intersect(params, &params.sampleState, sampleIndex);
+    Intersect(params, params.sampleState, sampleIndex);
 }
 
 extern "C" __global__ void __raygen__shade_hit()
@@ -79,7 +79,7 @@ extern "C" __global__ void __raygen__direct_lighting()
         return;
 
     const uint32_t sampleIndex = params.sampleIndices[threadIndex];
-    DirectLighting(params, &params.sampleState, sampleIndex);
+    DirectLighting(params, params.sampleState, sampleIndex);
 }
 
 extern "C" __global__ void __raygen__indirect_lighting()
@@ -89,7 +89,7 @@ extern "C" __global__ void __raygen__indirect_lighting()
         return;
 
     const uint32_t sampleIndex = params.sampleIndices[threadIndex];
-    IndirectLighting(params, &params.sampleState, sampleIndex);
+    IndirectLighting(params, params.sampleState, sampleIndex);
 }
 
 } // namespace ybi

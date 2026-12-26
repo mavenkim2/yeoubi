@@ -17,19 +17,19 @@ namespace ybi
 
 template <typename SampleState>
 YBI_GPU void
-IndirectLighting(const KernelParams &params, SampleState *sampleState, uint32_t sampleIndex)
+IndirectLighting(const KernelParams &params, SampleState &sampleState, uint32_t sampleIndex)
 {
-    const uint32_t depth = sampleState->ReadDepth(sampleIndex);
+    const uint32_t depth = sampleState.ReadDepth(sampleIndex);
 
     const DeviceScene &scene = params.scene;
-    const uint32_t materialIndex = sampleState->ReadMaterialIndex(sampleIndex);
+    const uint32_t materialIndex = sampleState.ReadMaterialIndex(sampleIndex);
 
     const MaterialHandle &handle = scene.materialHandles[materialIndex];
 
-    const ClosureEvaluationInfo closureInfo = sampleState->ReadClosureEvaluationInfo(sampleIndex);
-    const Vec3f viewDirection = -sampleState->ReadRayDirection(sampleIndex);
-    const Vec3f position = sampleState->ReadPosition(sampleIndex);
-    RNG rng = sampleState->ReadRNG(sampleIndex);
+    const ClosureEvaluationInfo closureInfo = sampleState.ReadClosureEvaluationInfo(sampleIndex);
+    const Vec3f viewDirection = -sampleState.ReadRayDirection(sampleIndex);
+    const Vec3f position = sampleState.ReadPosition(sampleIndex);
+    RNG rng = sampleState.ReadRNG(sampleIndex);
     BsdfSample sample;
 
     auto sampleBsdf = [&](BsdfSample &sample) {
@@ -60,7 +60,7 @@ IndirectLighting(const KernelParams &params, SampleState *sampleState, uint32_t 
     const bool success = sampleBsdf(sample);
 #endif
 
-    sampleState->WriteRNG(sampleIndex, rng);
+    sampleState.WriteRNG(sampleIndex, rng);
     if (!success)
     {
         TerminatePath(params, sampleState, sampleIndex);
@@ -68,13 +68,12 @@ IndirectLighting(const KernelParams &params, SampleState *sampleState, uint32_t 
     }
 
     const Vec3f nextDirection = sample.direction;
-    Vec3f throughput = sampleState->ReadThroughput(sampleIndex) * sample.weight;
-    const float etaScale = sampleState->ReadEtaScale(sampleIndex) * Sqr(sample.eta);
+    Vec3f throughput = sampleState.ReadThroughput(sampleIndex) * sample.weight;
+    const float etaScale = sampleState.ReadEtaScale(sampleIndex) * Sqr(sample.eta);
 #if defined(YBI_ENABLE_PATH_GUIDING)
     const double russianRouletteCorrectionFactor = UpdateRussianRouletteCorrectionFactor(
-        sampleState->ReadRussianRouletteCorrectionFactor(sampleIndex), sample);
-    sampleState->WriteRussianRouletteCorrectionFactor(sampleIndex,
-                                                      russianRouletteCorrectionFactor);
+        sampleState.ReadRussianRouletteCorrectionFactor(sampleIndex), sample);
+    sampleState.WriteRussianRouletteCorrectionFactor(sampleIndex, russianRouletteCorrectionFactor);
     const float survivalProbability = float(
         Min(double(throughput.MaxComponent()) * etaScale * russianRouletteCorrectionFactor, 1.0));
 #else
@@ -83,36 +82,36 @@ IndirectLighting(const KernelParams &params, SampleState *sampleState, uint32_t 
     if (survivalProbability < 1.f && depth > 1)
     {
         const float rouletteSample = rng.Uniform();
-        sampleState->WriteRNG(sampleIndex, rng);
+        sampleState.WriteRNG(sampleIndex, rng);
         if (rouletteSample >= survivalProbability)
         {
-            sampleState->WriteThroughput(sampleIndex, throughput);
+            sampleState.WriteThroughput(sampleIndex, throughput);
             TerminatePath(params, sampleState, sampleIndex);
             return;
         }
         throughput /= survivalProbability;
     }
 
-    Vec3f geometricNormal = sampleState->ReadGeometricNormal(sampleIndex);
+    Vec3f geometricNormal = sampleState.ReadGeometricNormal(sampleIndex);
     if (Dot(nextDirection, geometricNormal) < 0.f)
         geometricNormal = -geometricNormal;
 
 #ifdef YBI_ENABLE_PATH_GUIDING
-    const int recordIndex = sampleState->ReadRadianceRecordIndex(sampleIndex);
+    const int recordIndex = sampleState.ReadRadianceRecordIndex(sampleIndex);
     const int childRecordIndex = params.radianceRecorder.RecordIndirectSample(
-        position, sampleState->ReadShadingNormal(sampleIndex), sample, recordIndex, throughput);
-    sampleState->WriteRadianceRecordIndex(sampleIndex, childRecordIndex);
+        position, sampleState.ReadShadingNormal(sampleIndex), sample, recordIndex, throughput);
+    sampleState.WriteRadianceRecordIndex(sampleIndex, childRecordIndex);
 #endif
 
-    sampleState->WriteThroughput(sampleIndex, throughput);
-    sampleState->WriteEtaScale(sampleIndex, etaScale);
-    sampleState->WritePreviousSurfacePosition(sampleIndex, position);
-    sampleState->WritePreviousBsdfPdf(sampleIndex, sample.pdf);
-    sampleState->WritePreviousBsdfFlags(sampleIndex, sample.flags);
-    sampleState->WriteRayOrigin(sampleIndex, OffsetRayOrigin(position, geometricNormal));
-    sampleState->WriteRayDirection(sampleIndex, nextDirection);
-    sampleState->WriteDepth(sampleIndex, depth + 1);
-    sampleState->WriteKernelType(sampleIndex, KERNEL_INTERSECT);
+    sampleState.WriteThroughput(sampleIndex, throughput);
+    sampleState.WriteEtaScale(sampleIndex, etaScale);
+    sampleState.WritePreviousSurfacePosition(sampleIndex, position);
+    sampleState.WritePreviousBsdfPdf(sampleIndex, sample.pdf);
+    sampleState.WritePreviousBsdfFlags(sampleIndex, sample.flags);
+    sampleState.WriteRayOrigin(sampleIndex, OffsetRayOrigin(position, geometricNormal));
+    sampleState.WriteRayDirection(sampleIndex, nextDirection);
+    sampleState.WriteDepth(sampleIndex, depth + 1);
+    sampleState.WriteKernelType(sampleIndex, KERNEL_INTERSECT);
 }
 
 } // namespace ybi
