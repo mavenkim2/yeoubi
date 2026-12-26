@@ -11,6 +11,7 @@
 
 #ifdef YBI_ENABLE_OPENVDB
 #include "kernel/integrator/volume.h"
+#include "kernel/light/visibility.h"
 #endif
 #include "kernel/launch/kernel_params.h"
 #include "kernel/state/types.h"
@@ -50,7 +51,10 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
         const Vec3f sunDirection = Normalize(Vec3f(0.5826f, 0.7660f, 0.2717f));
         const Vec3f sunRadiance(2.6f, 2.5f, 2.3f);
 
-        float Tr = RatioTracking(kernelParams, &state, sunDirection, FLOAT_INFINITY, sampleIndex);
+        RNG rng = state.ReadRNG(sampleIndex);
+        const float Tr = TraceTransmittance(
+            kernelParams, state.ReadRayOrigin(sampleIndex), sunDirection, FLOAT_INFINITY, rng);
+        state.WriteRNG(sampleIndex, rng);
         // TODO: don't hardcode g
         float phase = HenyeyGreenstein(Dot(-rayDirection, sunDirection), .877);
 
