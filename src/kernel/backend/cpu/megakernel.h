@@ -36,8 +36,7 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
 
     GenerateCameraRay(kernelParams, state, params->outputSize, sampleIndex, params->pixel);
 
-    // TODO: read the phase asymmetry from the volume.
-    const float g = 0.877f;
+    const float g = kernelParams.scene.volume.g;
     state.WriteT(sampleIndex, FLOAT_INFINITY);
 
     for (;;)

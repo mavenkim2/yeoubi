@@ -158,6 +158,7 @@ struct DeviceVolume
     Vec3f boundsMin;
     Vec3f boundsMax;
     float densityScale;
+    float g;
 };
 
 struct DeviceScene

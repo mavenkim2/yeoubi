@@ -16,6 +16,16 @@ void ProcessVolume(Volume &volume, pxr::UsdPrim prim)
     if (const auto scale = prim.GetAttribute(pxr::TfToken("yeoubi:densityScale")))
         scale.Get(&volume.densityScale);
 
+    volume.g = 0.f;
+    if (const auto attr = prim.GetAttribute(pxr::TfToken("yeoubi:g")))
+    {
+        float g;
+        if (attr.Get(&g) && g > -1.f && g < 1.f)
+            volume.g = g;
+        else
+            fprintf(stderr, "Invalid yeoubi:g on %s, using 0.\n", prim.GetPath().GetText());
+    }
+
     auto stage = prim.GetStage();
 
     for (auto &[name, path] : usdVolume.GetFieldPaths())

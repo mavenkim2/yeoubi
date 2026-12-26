@@ -1192,7 +1192,8 @@ void GeometryManager::UpdateVolumes(Device *device,
                            volume.volumeFromWorld,
                            volume.boundsMin,
                            volume.boundsMax,
-                           volume.densityScale};
+                           volume.densityScale,
+                           volume.g};
 #endif
 }
 

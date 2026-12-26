@@ -16,6 +16,7 @@ struct Volume
     Vec3f boundsMin;
     Vec3f boundsMax;
     float densityScale = 1.f;
+    float g;
 };
 
 } // namespace ybi
