@@ -5,6 +5,7 @@
 #include "kernel/integrator/terminate_path.h"
 #if defined(YBI_ENABLE_OPENVDB) && !defined(__CUDACC__)
 #include "kernel/integrator/volume.h"
+#include "kernel/volume/vspg.h"
 #endif
 #include "kernel/launch/kernel_params.h"
 #include "kernel/light/envmap.h"
@@ -24,7 +25,6 @@ YBI_GPU void Intersect(const KernelParams &params, SampleState &sampleState, uin
     const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
     RayCone rayCone = sampleState.ReadRayCone(sampleIndex);
     Vec3f radiance = sampleState.ReadRadiance(sampleIndex);
-    const Vec3f throughput = sampleState.ReadThroughput(sampleIndex);
     const uint32_t depth = sampleState.ReadDepth(sampleIndex);
 
     const IntersectionInfo info =
@@ -36,7 +36,12 @@ YBI_GPU void Intersect(const KernelParams &params, SampleState &sampleState, uin
     {
         sampleState.WriteT(sampleIndex, info.t);
 
-        if (VolumeRendering(params, sampleState, sampleIndex))
+        // TODO: implement secondary VSPG
+        bool scatter = depth == 0
+                           ? VolumeScatterProbabilityGuiding(params, sampleState, sampleIndex)
+                           : VolumeRendering(params, sampleState, sampleIndex);
+
+        if (scatter)
         {
             if (depth >= static_cast<uint32_t>(Max(0, params.maxDepth)))
             {
@@ -50,6 +55,8 @@ YBI_GPU void Intersect(const KernelParams &params, SampleState &sampleState, uin
         }
     }
 #endif
+
+    const Vec3f throughput = sampleState.ReadThroughput(sampleIndex);
 
     if (info.type == INTERSECTION_TYPE_NONE)
     {

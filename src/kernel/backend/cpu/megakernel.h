@@ -20,6 +20,7 @@
 
 #ifdef YBI_ENABLE_OPENVDB
 #include "kernel/integrator/volume.h"
+#include "kernel/volume/vspg.h"
 #endif
 
 namespace ybi
