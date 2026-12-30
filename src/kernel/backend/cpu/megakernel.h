@@ -3,6 +3,7 @@
 #include "kernel/backend/cpu/kernel.h"
 #include "kernel/backend/cpu/types.h"
 #include "kernel/film/accumulate.h"
+#include "kernel/guiding/vspg.h"
 #include "kernel/integrator/generate_camera_ray.h"
 #include "kernel/integrator/intersect.h"
 #include "kernel/integrator/terminate_path.h"
@@ -40,6 +41,8 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
     const float g = kernelParams.scene.volume.g;
     state.WriteT(sampleIndex, FLOAT_INFINITY);
 
+    bool firstHitSurface = true;
+
     for (;;)
     {
         KernelType type = state.ReadKernelType(sampleIndex);
@@ -52,6 +55,13 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
             case KERNEL_INTERSECT:
             {
                 Intersect(kernelParams, state, sampleIndex);
+
+                if (state.ReadDepth(sampleIndex) == 0 &&
+                    state.ReadKernelType(sampleIndex) == KERNEL_DIRECT_LIGHTING &&
+                    state.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME)
+                {
+                    firstHitSurface = false;
+                }
                 break;
             }
             case KERNEL_SHADE_HIT:
@@ -98,8 +108,14 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
         }
     }
 
-    // TODO: move this out of here
     const uint32_t pixelIndex = state.ReadPixelIndex(sampleIndex);
+#if 1
+    const Vec3f radiance = kernelParams.kernelOutput[pixelIndex];
+    UpdateVSPGPrimaryBuffers(
+        kernelParams.vspgBuffers, firstHitSurface, true, pixelIndex, radiance);
+#endif
+
+    // TODO: move this out of here
     // kernelParams.kernelOutput[pixelIndex] = state.ReadRadiance(sampleIndex);
     Accumulate(kernelParams, pixelIndex);
 }

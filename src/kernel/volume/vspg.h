@@ -26,6 +26,7 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
     float currentT = sampleState.ReadT(sampleIndex);
     const Vec3f rayDirection = sampleState.ReadRayDirection(sampleIndex);
     const uint32_t depth = sampleState.ReadDepth(sampleIndex);
+    const int pixelIndex = sampleState.ReadPixelIndex(sampleIndex);
 
     VolumeIterator iterator(volume);
 
@@ -33,7 +34,7 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
         return false;
 
     float transmittance = 1.f;
-    float volumeScatterProbability = GetVolumeScatterProbability(params, depth);
+    float volumeScatterProbability = GetVolumeScatterProbability(params, pixelIndex, true, depth);
     float majorantOpticalDepth = 0.f;
 
     do
