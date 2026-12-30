@@ -33,7 +33,7 @@ struct PageAllocationInfo
     uint32_t tileY;
     uint32_t mip;
 
-    DeviceTexture texture;
+    DeviceTexture texture{};
     uint32_t pool;
     uint32_t layer;
     uint32_t lruIndex;
@@ -68,7 +68,7 @@ struct LRUNode
 
 struct PagePool
 {
-    DeviceTexture texture;
+    DeviceTexture texture{};
     Array<uint32_t> freeList;
     int lruIndexStart;
 };

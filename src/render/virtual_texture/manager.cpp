@@ -190,7 +190,7 @@ bool VirtualTextureManager::AllocatePage(uint32_t textureIndex,
         return false;
     }
 
-    DeviceTextureInfo info;
+    DeviceTextureInfo info{};
     info.format = descriptor.tileFileHeader.format;
     info.filterType = FilterType::Linear; // FilterType::Point;
     info.width = paddedPageSize;

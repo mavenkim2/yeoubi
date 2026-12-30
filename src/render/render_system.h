@@ -79,7 +79,7 @@ struct RenderSystem
 {
     struct EnvmapLightResources
     {
-        DeviceTexture texture;
+        DeviceTexture texture{};
         DeviceBuffer<AliasEntry> conditionalAlias;
         DeviceBuffer<AliasEntry> marginalAlias;
     };

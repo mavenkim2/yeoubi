@@ -54,8 +54,8 @@ struct SceneSession
     Device *device;
     DisplayDevice *displayDevice;
     std::string filename;
-    DeviceTexture dielectricEnergy;
-    DeviceTexture dielectricAverage;
+    DeviceTexture dielectricEnergy{};
+    DeviceTexture dielectricAverage{};
     std::unique_ptr<Arena> arena = std::make_unique<Arena>();
     std::unique_ptr<DataContainer> container;
     std::unique_ptr<VirtualTextureManager> textures;

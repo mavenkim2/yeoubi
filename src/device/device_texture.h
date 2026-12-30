@@ -46,23 +46,21 @@ struct DeviceTextureInfo
 {
     TextureFormat format;
     FilterType filterType;
-    uint32_t width = 0;
+    uint32_t width;
     // Zero height, layers and depth denotes a 1D texture.
-    uint32_t height = 0;
+    uint32_t height;
     // A texture may be either a 2D array or a 3D volume, but not both.
-    uint32_t layers = 0;
-    uint32_t depth = 0;
-    uint32_t mips = 0;
-    TextureAddressMode addressMode[3] = {TextureAddressMode::Clamp,
-                                         TextureAddressMode::Clamp,
-                                         TextureAddressMode::Clamp};
+    uint32_t layers;
+    uint32_t depth;
+    uint32_t mips;
+    TextureAddressMode addressMode[3];
     // bool enableSurfaceWrites = true;
 };
 
 struct DeviceTexture
 {
-    uintptr_t array = 0;
-    uint64_t textureObject = 0;
+    uintptr_t array;
+    uint64_t textureObject;
     DeviceTextureInfo info;
 };
 
