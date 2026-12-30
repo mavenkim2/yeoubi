@@ -32,8 +32,6 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
     if (!iterator.Init(rayOrigin, rayDirection, currentT))
         return false;
 
-    const float volumeDistance = iterator.GetVolumeDistance();
-
     float transmittance = 1.f;
     float volumeScatterProbability = GetVolumeScatterProbability(params, depth);
     float majorantOpticalDepth = 0.f;
@@ -101,7 +99,6 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
             if (transmittance == 0.f)
             {
                 sampleState.WritePosition(sampleIndex, rayOrigin + volumeT * rayDirection);
-                sampleState.WriteT(sampleIndex, volumeT);
                 sampleState.WriteRNG(sampleIndex, rng);
                 return true;
             }
@@ -143,8 +140,6 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
 
         const Vec3f position = rayOrigin + volumeT * rayDirection;
         sampleState.WritePosition(sampleIndex, position);
-        // TODO: do I need this?
-        sampleState.WriteT(sampleIndex, volumeT);
     }
 
     sampleState.WriteRNG(sampleIndex, rng);

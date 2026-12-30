@@ -29,7 +29,6 @@ private:
     float cellStartT;
     float cellEndT;
     float rayEndT;
-    float volumeDistance;
 
     int currentNodeIndex;
 
@@ -123,17 +122,10 @@ public:
 
         cellStartT = tEntry;
         rayEndT = tLeave;
-        volumeDistance = tLeave - tEntry;
 
         currentNodeIndex = Traverse(0, cellStartT);
 
         return true;
-    }
-
-    // NOTE: distance to volume exit/surface from volume enter or ray origin
-    float GetVolumeDistance() const
-    {
-        return volumeDistance;
     }
 
     float GetEndT()
