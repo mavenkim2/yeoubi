@@ -6,21 +6,36 @@
 namespace ybi
 {
 
-MegakernelIntegrator::MegakernelIntegrator(Device *device) : Integrator(device)
+MegakernelIntegrator::MegakernelIntegrator(Device *device, size_t pixelCount) : Integrator(device)
 {
     kernelParamsBuffer = device->Alloc<KernelParams>(1);
+    surfaceContributionBuffer = device->Alloc<Vec3f>(pixelCount);
+    volumeContributionBuffer = device->Alloc<Vec3f>(pixelCount);
+    sampleCountBuffer = device->Alloc<Vec2u>(pixelCount);
 }
 
 MegakernelIntegrator::~MegakernelIntegrator()
 {
+    if (sampleCountBuffer)
+        device->Free(sampleCountBuffer);
+    if (volumeContributionBuffer)
+        device->Free(volumeContributionBuffer);
+    if (surfaceContributionBuffer)
+        device->Free(surfaceContributionBuffer);
     if (kernelParamsBuffer)
         device->Free(kernelParamsBuffer);
 }
 
 bool MegakernelIntegrator::RenderSamples(const KernelParams &params, Vec2u outputSize)
 {
-    device->CopyToDevice(
-        kernelParamsBuffer.Data(), static_cast<const void *>(&params), sizeof(params));
+    if (params.accumulatedSamples == 0)
+        device->Memzero(sampleCountBuffer.Data(), sampleCountBuffer.SizeInBytes());
+
+    KernelParams launchParams = params;
+    launchParams.vspgBuffers.surfaceContributionBuffer = surfaceContributionBuffer.Data();
+    launchParams.vspgBuffers.volumeContributionBuffer = volumeContributionBuffer.Data();
+    launchParams.vspgBuffers.sampleCountBuffer = sampleCountBuffer.Data();
+    device->CopyToDevice(kernelParamsBuffer.Data(), &launchParams, sizeof(launchParams));
     return device->DispatchMegakernel(outputSize.x, outputSize.y, kernelParamsBuffer);
 }
 

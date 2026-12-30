@@ -28,12 +28,12 @@
 namespace ybi
 {
 
-static std::unique_ptr<Integrator> CreateIntegrator(Device *device)
+static std::unique_ptr<Integrator> CreateIntegrator(Device *device, size_t pixelCount)
 {
     switch (device->GetDeviceKind())
     {
         case DeviceKind::CPU:
-            return std::make_unique<MegakernelIntegrator>(device);
+            return std::make_unique<MegakernelIntegrator>(device, pixelCount);
         case DeviceKind::GPU:
             return std::make_unique<WavefrontIntegrator>(device);
         default:
@@ -186,9 +186,10 @@ InteractiveApplication::InteractiveApplication(DeviceKind kind,
     params.maxDepth = maxDepth;
     params.imageWidth = static_cast<int>(this->windowWidth);
     params.imageHeight = static_cast<int>(this->windowHeight);
-    integrator = CreateIntegrator(device.get());
-    kernelOutput = device->Alloc<Vec3f>(this->windowWidth * this->windowHeight);
-    accumulation = device->Alloc<Vec3f>(this->windowWidth * this->windowHeight);
+    const size_t pixelCount = this->windowWidth * this->windowHeight;
+    integrator = CreateIntegrator(device.get(), pixelCount);
+    kernelOutput = device->Alloc<Vec3f>(pixelCount);
+    accumulation = device->Alloc<Vec3f>(pixelCount);
     params.kernelOutput = kernelOutput.Data();
     params.accumulation = accumulation.Data();
     DeviceKernelDesc kernelDesc;
@@ -577,7 +578,7 @@ OfflineApplication::OfflineApplication(DeviceKind kind,
 
     const size_t pixelCount =
         singlePixel ? 1u : static_cast<size_t>(params.imageWidth) * params.imageHeight;
-    integrator = CreateIntegrator(device.get());
+    integrator = CreateIntegrator(device.get(), pixelCount);
     kernelOutput = device->Alloc<Vec3f>(pixelCount);
     accumulation = device->Alloc<Vec3f>(pixelCount);
     outputImage = device->Alloc<uint8_t>(pixelCount * 4);

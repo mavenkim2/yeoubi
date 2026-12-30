@@ -3,6 +3,7 @@
 #include "core/affine_transform.h"
 #include "core/matrix4x4.h"
 #include "device/device_texture.h"
+#include "kernel/guiding/vspg_types.h"
 #if defined(YBI_ENABLE_PATH_GUIDING)
 #include "kernel/guiding/radiance_recorder.h"
 #endif
@@ -43,6 +44,10 @@ struct KernelParams
 #if defined(YBI_ENABLE_PATH_GUIDING)
     RadianceRecorder radianceRecorder;
     const PathGuidingKdTreeParams *pathGuiding;
+#endif
+
+#if 1
+    VSPGBuffers vspgBuffers;
 #endif
 
     // OpenPBR lookup tables
