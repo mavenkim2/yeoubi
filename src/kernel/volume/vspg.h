@@ -48,7 +48,7 @@ YBI_GPU bool VolumeScatterProbabilityGuiding(const KernelParams &params,
         return false;
 
     const float majorantScale =
-        Max(1.f, -logf(1 - volumeScatterProbability) / majorantOpticalDepth);
+        VolumeMajorantScale(majorantOpticalDepth, volumeScatterProbability);
     majorantOpticalDepth *= majorantScale;
     iterator.Init(rayOrigin, rayDirection, currentT);
 

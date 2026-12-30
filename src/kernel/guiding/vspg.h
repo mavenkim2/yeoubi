@@ -1,11 +1,18 @@
 #pragma once
 
+#include "core/assert.h"
 #include "core/math.h"
 #include "device/cuda_compat.h"
 #include "kernel/launch/kernel_params.h"
 
 namespace ybi
 {
+
+YBI_GPU float VolumeMajorantScale(float opticalDepth, float volumeScatterProbability)
+{
+    YBI_ASSERT(opticalDepth != 0.f);
+    return Max(1.f, -log1pf(-volumeScatterProbability) / opticalDepth);
+}
 
 YBI_GPU float PrimaryVolumeScatterProbability(const KernelParams &params)
 {
