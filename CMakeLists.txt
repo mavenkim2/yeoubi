@@ -31,7 +31,6 @@ cmake_pop_check_state()
 # Compile Options
 option(YBI_ENABLE_CUDA "Enable CUDA backend" OFF)
 option(YBI_ENABLE_VULKAN "Enable Vulkan presentation backend" OFF)
-option(YBI_ENABLE_OPENPGL "Enable OpenPGL path guiding" OFF)
 option(YBI_ENABLE_PATH_GUIDING "Enable Yeoubi path guiding" OFF)
 option(YBI_ENABLE_EMBREE "Use embree for BVH" OFF)
 option(YBI_ENABLE_GUIDING_RGB_STATS "Record RGB path-guiding statistics for visualization" OFF)
@@ -171,20 +170,19 @@ if (USD_ROOT)
     list (APPEND YBI_DEPENDENCIES ${OPENUSD_LIBRARIES})
 endif()
 
-# OpenPGL
-if (YBI_ENABLE_OPENPGL)
-    find_package(openpgl CONFIG REQUIRED)
-    if (openpgl_FOUND)
-        list (APPEND YBI_DEPENDENCIES openpgl::openpgl)
-        list (APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_OPENPGL)
-    endif()
-endif()
-
 # Embree
 if (YBI_ENABLE_EMBREE)
     find_package(embree 4 CONFIG REQUIRED)
     list(APPEND YBI_DEPENDENCIES embree)
     list (APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_EMBREE)
+endif()
+
+set(OIDN_ROOT "" CACHE PATH "Path to Open Image Denoise installation prefix")
+if (OIDN_ROOT)
+    find_package(OpenImageDenoise CONFIG REQUIRED HINTS "${OIDN_ROOT}")
+
+    list(APPEND YBI_DEPENDENCIES OpenImageDenoise)
+    list(APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_OIDN)
 endif()
 
 # Virtual textures exe
