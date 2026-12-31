@@ -6,12 +6,11 @@
 namespace ybi
 {
 
-YBI_CPU_GPU Vec3f AccumulateSamples(Vec3f *history,
-                                    uint32_t previousSamples,
-                                    const Vec3f &batchSum,
-                                    uint32_t batchSamples)
+template <typename T>
+YBI_CPU_GPU T
+AccumulateSamples(T *history, uint32_t previousSamples, const T &batchSum, uint32_t batchSamples)
 {
-    const Vec3f batchMean = batchSum / float(batchSamples);
+    const T batchMean = batchSum / float(batchSamples);
     if (!history)
         return batchMean;
     // Reset frames overwrite history without reading uninitialized or stale pixels.
