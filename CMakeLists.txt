@@ -183,6 +183,7 @@ if (OIDN_ROOT)
 
     list(APPEND YBI_DEPENDENCIES OpenImageDenoise)
     list(APPEND YBI_COMPILE_DEFINITIONS YBI_ENABLE_OIDN)
+    list(APPEND YBI_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/render/denoiser/denoiser.cpp)
 endif()
 
 # Virtual textures exe
