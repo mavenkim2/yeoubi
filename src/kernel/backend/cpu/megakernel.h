@@ -41,7 +41,10 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
     const float g = kernelParams.scene.volume.g;
     state.WriteT(sampleIndex, FLOAT_INFINITY);
 
+    // TODO: move this stuff out
     bool firstHitSurface = true;
+    Vec3f albedo(0.f);
+    Vec3f normal(0.f);
 
     for (;;)
     {
@@ -71,6 +74,21 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
             }
             case KERNEL_DIRECT_LIGHTING:
             {
+                // TODO: get actual albedo
+                if (state.ReadDepth(sampleIndex) == 0)
+                {
+                    if (state.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME)
+                    {
+                        albedo = Vec3f(1.f);
+                        normal = -state.ReadRayDirection(sampleIndex);
+                    }
+                    else
+                    {
+                        albedo = Vec3f(0.5f);
+                        normal = state.ReadShadingNormal(sampleIndex);
+                    }
+                }
+
                 if (state.ReadType(sampleIndex) == INTERSECTION_TYPE_VOLUME)
                     DirectLightingVolume(kernelParams, state, sampleIndex, g);
                 else
@@ -112,7 +130,7 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
 #if 1
     const Vec3f radiance = kernelParams.kernelOutput[pixelIndex];
     UpdateVSPGPrimaryBuffers(
-        kernelParams.vspgBuffers, firstHitSurface, true, pixelIndex, radiance);
+        kernelParams.vspgBuffers, firstHitSurface, true, pixelIndex, radiance, albedo, normal);
 #endif
 
     // TODO: move this out of here

@@ -16,18 +16,28 @@ namespace ybi
 
 // TODO: THIS ONLY WORKS FOR MEGAKERNEL
 YBI_GPU void UpdateVSPGPrimaryBuffers(const VSPGBuffers &buffers,
-                                  bool firstHitSurface,
-                                  bool varianceGuiding,
-                                  int pixelIndex,
-                                  Vec3f radiance)
+                                      bool firstHitSurface,
+                                      bool varianceGuiding,
+                                      int pixelIndex,
+                                      Vec3f radiance,
+                                      Vec3f albedo,
+                                      Vec3f normal)
 {
     Vec2u &counts = buffers.sampleCountBuffer[pixelIndex];
     uint32_t &count = firstHitSurface ? counts.x : counts.y;
     Vec3f *buffer =
         firstHitSurface ? buffers.surfaceContributionBuffer : buffers.volumeContributionBuffer;
+    Vec3f *albedoBuffer =
+        firstHitSurface ? buffers.surfaceAlbedoBuffer : buffers.volumeAlbedoBuffer;
+
+    Vec3f *normalBuffer =
+        firstHitSurface ? buffers.surfaceNormalBuffer : buffers.volumeNormalBuffer;
 
     const Vec3f contribution = varianceGuiding ? radiance * radiance : radiance;
     AccumulateSamples(buffer + pixelIndex, count, contribution, 1);
+    AccumulateSamples(albedoBuffer + pixelIndex, count, albedo, 1);
+    AccumulateSamples(normalBuffer + pixelIndex, count, normal, 1);
+
     count++;
 }
 
@@ -37,24 +47,13 @@ YBI_GPU float VolumeMajorantScale(float opticalDepth, float volumeScatterProbabi
     return Max(1.f, -log1pf(-volumeScatterProbability) / opticalDepth);
 }
 
-YBI_GPU float PrimaryVolumeScatterProbability(const KernelParams &params,
-                                              uint32_t pixelIndex,
-                                              bool varianceGuiding)
+YBI_GPU
+float PrimaryVolumeScatterProbability(Vec3f surface,
+                                      Vec3f volume,
+                                      float pVol,
+                                      bool varianceGuiding)
 {
-    const VSPGBuffers &buffers = params.vspgBuffers;
-
-    const Vec2u counts = buffers.sampleCountBuffer[pixelIndex];
-    const uint32_t total = counts.x + counts.y;
-
-    if (total == 0)
-        return 0.5f;
-
-    const float pVol = float(counts.y) / float(total);
     const float pSurf = 1.f - pVol;
-
-    Vec3f surface = counts.x > 0 ? buffers.surfaceContributionBuffer[pixelIndex] : Vec3f(0.f);
-
-    Vec3f volume = counts.y > 0 ? buffers.volumeContributionBuffer[pixelIndex] : Vec3f(0.f);
 
     if (varianceGuiding)
     {
@@ -70,20 +69,25 @@ YBI_GPU float PrimaryVolumeScatterProbability(const KernelParams &params,
     return denominator > 0.f ? volume.MaxComponent() / denominator : 0.5f;
 }
 
+YBI_GPU float PrimaryVolumeScatterProbability(const KernelParams &params, uint32_t pixelIndex)
+{
+    return params.accumulatedSamples == 0 ? 0.5f : params.vspgBuffers.vspBuffer[pixelIndex];
+}
+
 YBI_GPU float SecondaryVolumeScatterProbability(const KernelParams &params)
 {
     return 0.f;
 }
 
 YBI_GPU float GetVolumeScatterProbability(const KernelParams &params,
-                                          int pixelindex,
+                                          int pixelIndex,
                                           bool varianceGuiding,
                                           uint32_t depth)
 {
     float prob;
     if (depth == 0)
     {
-        prob = PrimaryVolumeScatterProbability(params, pixelindex, varianceGuiding);
+        prob = PrimaryVolumeScatterProbability(params, pixelIndex);
     }
     else
     {
