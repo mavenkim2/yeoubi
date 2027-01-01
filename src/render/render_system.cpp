@@ -43,6 +43,7 @@ RenderSystem::~RenderSystem()
     release(deviceScene.materials);
     release(deviceScene.deviceMaterial2s);
     release(deviceScene.deviceMaterial3s);
+    release(deviceScene.disneyMaterials);
     release(deviceScene.materialHandles);
     release(deviceScene.positions);
     release(deviceScene.normals);
@@ -1356,6 +1357,17 @@ void MaterialManager::Update(Device *device,
     // 4. runtime shading
 
     attributeManager.FindPrimvars(container, importContext);
+
+    static_assert(std::is_trivially_copyable_v<DeviceDisneyMaterial>);
+    const auto &disneyMaterials = container->disneyMaterials;
+    if (!disneyMaterials.empty())
+    {
+        deviceScene->disneyMaterials =
+            device->Alloc<DeviceDisneyMaterial>(disneyMaterials.size()).Data();
+        device->CopyToDevice(deviceScene->disneyMaterials,
+                             disneyMaterials.data(),
+                             disneyMaterials.size() * sizeof(DeviceDisneyMaterial));
+    }
 
     // Convert textures to handles
     for (OpenPbrMaterial &material : container->openPbrMaterials)

@@ -13,11 +13,13 @@
 #include "kernel/state/types.h"
 #include "kernel/volume/hg.h"
 
-#define YBI_ONLY_USE_NATIVE_MATERIAL
+#define YBI_USE_NATIVE_MATERIAL
+#define YBI_USE_DISNEY
 #include "kernel/integrator/direct_lighting.h"
 #include "kernel/integrator/indirect_lighting.h"
 #include "kernel/integrator/shade_hit.h"
-#undef YBI_ONLY_USE_NATIVE_MATERIAL
+#undef YBI_USE_NATIVE_MATERIAL
+#undef YBI_USE_DISNEY
 
 #ifdef YBI_ENABLE_OPENVDB
 #include "kernel/integrator/volume.h"

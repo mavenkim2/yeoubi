@@ -4,6 +4,7 @@
 #include "core/vec2f.h"
 #include "core/vec3f.h"
 #include "device/cuda_compat.h"
+#include "kernel/bsdf/disney/material.h"
 #include "kernel/geometry/cluster.h"
 #include "kernel/light/types.h"
 #include "material/opcodes.h"
@@ -27,6 +28,7 @@ enum class MaterialHandleType : uint32_t
     OpenPbr,
     MaterialX,
     Ybi,
+    Disney,
 };
 
 enum class YbiBsdfType : uint32_t
@@ -168,6 +170,7 @@ struct DeviceScene
     DeviceMaterial2 *deviceMaterial2s;
     DeviceMaterial3 *deviceMaterial3s;
     DeviceNativeMaterial *deviceNativeMaterial;
+    DeviceDisneyMaterial *disneyMaterials;
     MaterialHandle *materialHandles;
 
     Vec3f *positions;

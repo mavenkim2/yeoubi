@@ -304,6 +304,7 @@ struct DataContainer
     std::vector<OpenPbrMaterial> openPbrMaterials;
     std::vector<MaterialGraph> materialXMaterials;
     std::vector<MaterialHandle> materialHandles;
+    std::vector<DisneyMaterial> disneyMaterials;
 
     // TODO: make this optionally work for all materials, not just native ones
     std::vector<std::string> textureFilenames;

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/frame.h"
+#include "kernel/bsdf/bsdf_frame.h"
+#include "kernel/bsdf/disney/disney.h"
 #include "kernel/sampling/mapping.h"
 #if defined(YBI_ONLY_USE_MATERIALX) || defined(YBI_USE_MATERIALX)
 #define YBI_COMPILE_MATERIALX
@@ -137,6 +139,57 @@ YBI_GPU Vec3f EvaluateNative(const KernelParams &params,
     return Vec3f(0.5f) * pdf;
 }
 
+YBI_GPU bool SampleDisney(const KernelParams &params,
+                          MaterialHandle handle,
+                          const ClosureEvaluationInfo &closureInfo,
+                          const Vec3f &viewDirection,
+                          const Vec3f &u,
+                          BsdfSample &sample)
+{
+    YBI_ASSERT(handle.type == MaterialHandleType::Disney);
+    const DeviceDisneyMaterial &material = params.scene.disneyMaterials[handle.index];
+
+    const OrthonormalBasis frame =
+        CreateBsdfFrame(closureInfo, closureInfo.shadingNormal, viewDirection);
+    const Vec3f localV = frame.WorldToLocal(viewDirection);
+    const bool frontFacing = Dot(viewDirection, closureInfo.geometricNormal) > 0.f;
+    if (!SampleDisney(material, localV, u.Xy(), frontFacing, sample))
+        return false;
+
+    sample.direction = frame.LocalToWorld(sample.direction);
+    sample.stochasticPdf = sample.pdf;
+    sample.bsdfPdf = sample.pdf;
+    return true;
+}
+
+YBI_GPU Vec3f EvaluateDisney(const KernelParams &params,
+                             MaterialHandle handle,
+                             const ClosureEvaluationInfo &closureInfo,
+                             const Vec3f &viewDirection,
+                             const Vec3f &lightDirection,
+                             float &pdf,
+                             BsdfEvaluationProperties *properties = nullptr)
+{
+    YBI_ASSERT(handle.type == MaterialHandleType::Disney);
+    const DeviceDisneyMaterial &material = params.scene.disneyMaterials[handle.index];
+
+    pdf = 0.f;
+    if (material.ocean)
+        return Vec3f(0.f);
+
+    const OrthonormalBasis frame =
+        CreateBsdfFrame(closureInfo, closureInfo.shadingNormal, viewDirection);
+    const Vec3f localV = frame.WorldToLocal(viewDirection);
+    const Vec3f localL = frame.WorldToLocal(lightDirection);
+    pdf = PDFDisneyDiffuseSheen(localV, localL, material.metallic);
+    if (properties && pdf > 0.f)
+    {
+        properties->flags |= BSDF_REFLECTION | BSDF_DIFFUSE;
+        properties->maxRoughness = 1.f;
+    }
+    return EvaluateDisney(localV, localL, material);
+}
+
 YBI_GPU bool SampleMaterial(const KernelParams &params,
                             MaterialHandle handle,
                             const ClosureEvaluationInfo &closureInfo,
@@ -161,6 +214,12 @@ YBI_GPU bool SampleMaterial(const KernelParams &params,
         case MaterialHandleType::Ybi:
         {
             return SampleNative(params, handle, closureInfo, viewDirection, u, sample);
+        }
+#endif
+#ifdef YBI_USE_DISNEY
+        case MaterialHandleType::Disney:
+        {
+            return SampleDisney(params, handle, closureInfo, viewDirection, u, sample);
         }
 #endif
     }
@@ -190,6 +249,10 @@ YBI_GPU void InitializeMaterial(const KernelParams &params,
         {
             return InitializeNative(params, handle, closureInfo);
         }
+#endif
+#ifdef YBI_USE_DISNEY
+        case MaterialHandleType::Disney:
+            return; // All Disney parameters are stored directly on the material.
 #endif
     }
 #endif
@@ -223,6 +286,13 @@ YBI_GPU Vec3f EvaluateMaterial(const KernelParams &params,
         case MaterialHandleType::Ybi:
         {
             return EvaluateNative(
+                params, handle, closureInfo, viewDirection, lightDirection, pdf, properties);
+        }
+#endif
+#ifdef YBI_USE_DISNEY
+        case MaterialHandleType::Disney:
+        {
+            return EvaluateDisney(
                 params, handle, closureInfo, viewDirection, lightDirection, pdf, properties);
         }
 #endif
