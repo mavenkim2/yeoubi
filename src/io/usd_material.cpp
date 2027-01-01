@@ -29,9 +29,14 @@
 namespace ybi
 {
 
+static const pxr::TfToken stToken("st", pxr::TfToken::Immortal);
 static const pxr::TfToken mtlxToken("mtlx", pxr::TfToken::Immortal);
 static const pxr::TfToken mtlxOpenPbr("ND_open_pbr_surface_surfaceshader", pxr::TfToken::Immortal);
 static const pxr::TfToken mtlxSurface("ND_surface", pxr::TfToken::Immortal);
+static const pxr::TfToken usdPrimvarReaderFloat2Token("UsdPrimvarReader_float2",
+                                                      pxr::TfToken::Immortal);
+static const pxr::TfToken varnameToken("varname", pxr::TfToken::Immortal);
+static const pxr::TfToken usdTransform2dToken("UsdTransform2d", pxr::TfToken::Immortal);
 
 static const pxr::TfToken ybiDiffuseToken("diffuse", pxr::TfToken::Immortal);
 static const pxr::TfToken ybiConductorToken("conductor", pxr::TfToken::Immortal);
@@ -151,7 +156,19 @@ static const OpenPbrParameterDescriptor openPbrParameterDescriptors[] = {
 #undef MAKE_PARAMETER_DESCRIPTOR
 };
 
-pxr::UsdShadeShader GetMaterialSurfaceShader(const pxr::UsdShadeMaterial &material)
+static pxr::UsdShadeShader GetMaterialSurfaceShader(const pxr::UsdShadeMaterial &material)
+{
+    static const pxr::TfTokenVector contexts = {
+        pxr::TfToken("mtlx"),
+        pxr::TfToken("ri"),
+        pxr::TfToken("glslfx"),
+    };
+
+    return material.ComputeSurfaceSource(contexts);
+}
+
+#if 0
+static pxr::UsdShadeShader GetMaterialSurfaceShader(const pxr::UsdShadeMaterial &material)
 {
     pxr::UsdShadeShader shader;
     pxr::UsdShadeOutput shadeOutput = material.GetSurfaceOutput(mtlxToken);
@@ -168,6 +185,7 @@ pxr::UsdShadeShader GetMaterialSurfaceShader(const pxr::UsdShadeMaterial &materi
 
     return shader;
 }
+#endif
 
 static void AssignDefinitionFallback(const pxr::SdrShaderNodeConstPtr &definition,
                                      const OpenPbrParameterDescriptor &descriptor,
@@ -553,9 +571,9 @@ static MaterialNodeId LoadMtlxShader(MaterialGraph &graph,
     return graph.outputNode;
 }
 
-void LoadOpenPbrMaterial(const pxr::UsdShadeShader &shader,
-                         pxr::UsdTimeCode timeCode,
-                         OpenPbrMaterial *material)
+static void LoadOpenPbrMaterial(const pxr::UsdShadeShader &shader,
+                                pxr::UsdTimeCode timeCode,
+                                OpenPbrMaterial *material)
 {
     YBI_ASSERT(shader && material);
 
@@ -625,9 +643,9 @@ void LoadOpenPbrMaterial(const pxr::UsdShadeShader &shader,
     }
 }
 
-void LoadMaterialXSurface(const pxr::UsdShadeShader &shader,
-                          pxr::UsdTimeCode timeCode,
-                          MaterialGraph *material)
+static void LoadMaterialXSurface(const pxr::UsdShadeShader &shader,
+                                 pxr::UsdTimeCode timeCode,
+                                 MaterialGraph *material)
 {
     YBI_ASSERT(shader && material);
     *material = MaterialGraph{};
@@ -698,10 +716,26 @@ static T LoadValues(const pxr::UsdShadeShader &shader,
     return value;
 }
 
-void LoadYbiSurface(const pxr::UsdShadeShader &shader,
-                    pxr::UsdTimeCode timeCode,
-                    DataContainer *container,
-                    YbiMaterial *material)
+template <typename T>
+static T LoadMaterialValues(const pxr::UsdShadeMaterial &material,
+                            pxr::UsdTimeCode timeCode,
+                            const char *name,
+                            T fallback)
+{
+    pxr::UsdShadeInput input = material.GetInput(pxr::TfToken(name));
+
+    T value;
+    if (!input.Get(&value, timeCode))
+    {
+        return fallback;
+    }
+    return value;
+}
+
+static void LoadYbiSurface(const pxr::UsdShadeShader &shader,
+                           pxr::UsdTimeCode timeCode,
+                           DataContainer *container,
+                           YbiMaterial *material)
 {
     pxr::TfToken bsdf;
     shader.GetInput(pxr::TfToken("bsdf")).Get(&bsdf, timeCode);
@@ -711,8 +745,8 @@ void LoadYbiSurface(const pxr::UsdShadeShader &shader,
         pxr::GfVec3f reflectance = LoadValues(shader, timeCode, "reflectance", pxr::GfVec3f(0.5f));
         material->type = YbiBsdfType::Diffuse;
         material->reflectance = Vec3f(reflectance[0], reflectance[1], reflectance[2]);
-        material->reflectanceTexture =
-            LoadTexture(shader, timeCode, "reflectanceTexture", container);
+        // material->reflectanceTexture =
+        //     LoadTexture(shader, timeCode, "reflectanceTexture", container);
     }
     else if (bsdf == ybiConductorToken)
     {
@@ -720,6 +754,209 @@ void LoadYbiSurface(const pxr::UsdShadeShader &shader,
     }
     // else if (bsdf ==)
     {
+    }
+}
+
+// NOTE: this is pretty much hardcoded for the moana island scene
+static void LoadDisneyMaterial(pxr::UsdShadeMaterial &shadeMaterial,
+                               const pxr::UsdShadeShader &shader,
+                               pxr::UsdTimeCode timeCode,
+                               DisneyMaterial &material)
+{
+    float sheenTint = 0.5f;
+
+    pxr::GfVec3f color =
+        LoadMaterialValues(shadeMaterial, timeCode, "baseColor", pxr::GfVec3f(0.5f, 0.5f, 0.5f));
+
+    material.baseColor = Pow(Vec3f(color[0], color[1], color[2]), 2.2f);
+    material.roughness = LoadMaterialValues(shadeMaterial, timeCode, "roughness", 0.5f);
+    material.ior = LoadMaterialValues(shadeMaterial, timeCode, "ior", 1.5f);
+    material.metallic = LoadMaterialValues(shadeMaterial, timeCode, "metallic", 0.f);
+
+    material.sheen = LoadMaterialValues(shadeMaterial, timeCode, "sheen", 0.f);
+    material.sheenTint = LoadMaterialValues(shadeMaterial, timeCode, "sheenTint", 0.5f);
+    material.specularTint = LoadMaterialValues(shadeMaterial, timeCode, "specularTint", 0.f);
+
+    material.clearcoat = LoadMaterialValues(shadeMaterial, timeCode, "clearcoat", 0.f);
+    material.clearcoatGloss = LoadMaterialValues(shadeMaterial, timeCode, "clearcoatGloss", 1.f);
+}
+
+// NOTE: this is the ocean in the moana island scene
+static void LoadPxrSurface(pxr::UsdShadeMaterial &shadeMaterial,
+                           const pxr::UsdShadeShader &shader,
+                           pxr::UsdTimeCode timeCode,
+                           DisneyMaterial &material)
+{
+    material.ocean = true;
+    material.baseColor = Vec3f(1.f);
+    material.ior = LoadValues(shader, timeCode, "glassIor", 1.33f);
+    material.roughness = LoadValues(shader, timeCode, "glassRoughness", 0.f);
+}
+
+// UsdShadeMaterial handling
+static void ParseSTInput(const pxr::UsdShadeShader &shader)
+{
+    pxr::UsdShadeInput stInput = shader.GetInput(stToken);
+    if (!stInput)
+    {
+        for (pxr::UsdShadeInput input : shader.GetInputs())
+        {
+            printf("%s\n", input.GetFullName().GetText());
+        }
+        return;
+    }
+
+    pxr::UsdShadeConnectableAPI sourceNode;
+    pxr::TfToken sourceOutputName;
+    pxr::UsdShadeAttributeType sourceType;
+
+    if (stInput.GetConnectedSource(&sourceNode, &sourceOutputName, &sourceType))
+    {
+        pxr::UsdPrim sourcePrim = sourceNode.GetPrim();
+        pxr::UsdShadeShader connectedShader(sourcePrim);
+
+        pxr::TfToken idToken;
+        connectedShader.GetShaderId(&idToken);
+
+        if (idToken == usdPrimvarReaderFloat2Token)
+        {
+            pxr::UsdShadeInput varnameInput = connectedShader.GetInput(varnameToken);
+
+            pxr::TfToken varname;
+            varnameInput.Get(&varname);
+
+            // for (auto &source : connectedShader.GetInput(varnameToken).GetConnectedSources())
+            // {
+            //     printf("boom: %s\n", source.sourceName.GetText());
+            //     // pxr::UsdShadeShader s = pxr::UsdShadeShader(source.source.GetPrim());
+            //     // printf("boom %s\n", s.GetInput(source.sourceName);
+            // }
+        }
+        if (idToken == usdTransform2dToken)
+        {
+            printf("woohoo\n");
+        }
+    }
+}
+
+void ParseUsdShadeMaterial(DataContainer *container,
+                           pxr::UsdShadeMaterial &material,
+                           MaterialHandle &handle,
+                           pxr::UsdTimeCode timeCode)
+{
+    pxr::UsdShadeShader shader = GetMaterialSurfaceShader(material);
+    if (shader)
+    {
+        const std::string materialPath = material.GetPath().GetString();
+
+        pxr::TfToken token;
+        bool foundToken = shader.GetShaderId(&token);
+
+        printf("type: %s\n", token.GetText());
+        if (foundToken && token == pxr::TfToken("UsdPreviewSurface"))
+        {
+            handle.type = MaterialHandleType::Preview;
+            handle.index = container->materials.size();
+
+            Material &mat = container->materials.emplace_back();
+
+            mat.path = material.GetPath().GetString();
+            for (const pxr::UsdShadeInput &input : shader.GetInputs())
+            {
+                if (input.GetBaseName().GetString() != "diffuseColor")
+                    continue;
+
+                auto sources = input.GetConnectedSources();
+
+                if (sources.size() == 0)
+                    continue;
+                YBI_ERROR(sources.size() == 1, "Num sources: %zu\n", sources.size());
+
+                pxr::UsdPrim sourcePrim = sources[0].source.GetPrim();
+                YBI_ASSERT(sourcePrim.IsA<pxr::UsdShadeShader>());
+                pxr::UsdShadeShader shader(sourcePrim);
+
+                pxr::TfToken shaderId;
+                shader.GetShaderId(&shaderId);
+                YBI_ASSERT(shaderId == pxr::TfToken("UsdUVTexture"));
+
+                pxr::UsdShadeInput fileInput = shader.GetInput(pxr::TfToken("file"));
+                YBI_ASSERT(fileInput);
+
+                ParseSTInput(shader);
+
+                pxr::SdfAssetPath assetPath;
+                bool result = fileInput.Get(&assetPath);
+                YBI_ASSERT(result);
+
+                ParseUdimPaths(assetPath, fileInput.GetAttr(), timeCode, mat.diffuseUdimPaths);
+
+#if 0
+                    pxr::TfToken wrapS, wrapT;
+                    pxr::UsdShadeInput wrapSInput = shader.GetInput(pxr::TfToken("wrapS"));
+                    pxr::UsdShadeInput wrapTInput = shader.GetInput(pxr::TfToken("wrapT"));
+
+                    if (wrapSInput && wrapSInput.Get(&wrapS))
+                    {
+                        printf("wraps: %s\n", wrapS.GetText());
+                    }
+                    if (wrapTInput && wrapTInput.Get(&wrapT))
+                    {
+                        printf("wrapt: %s\n", wrapT.GetText());
+                    }
+#endif
+            }
+        }
+        else if (token == pxr::TfToken("PxrDisneyBsdf"))
+        {
+            handle.type = MaterialHandleType::Disney;
+            handle.index = container->disneyMaterials.size();
+
+            DisneyMaterial &mat = container->disneyMaterials.emplace_back();
+            LoadDisneyMaterial(material, shader, timeCode, mat);
+        }
+        else if (token == pxr::TfToken("PxrSurface"))
+        {
+            handle.type = MaterialHandleType::Disney;
+            handle.index = container->disneyMaterials.size();
+
+            DisneyMaterial &mat = container->disneyMaterials.emplace_back();
+            LoadPxrSurface(material, shader, timeCode, mat);
+        }
+        else if (token == pxr::TfToken("ND_surface"))
+        {
+            handle.type = MaterialHandleType::MaterialX;
+            handle.index = container->materialXMaterials.size();
+
+            MaterialGraph &mat = container->materialXMaterials.emplace_back();
+            LoadMaterialXSurface(shader, timeCode, &mat);
+        }
+        else if (token == pxr::TfToken("ND_open_pbr_surface_surfaceshader"))
+        {
+            handle.type = MaterialHandleType::OpenPbr;
+            handle.index = container->openPbrMaterials.size();
+
+            OpenPbrMaterial &mat = container->openPbrMaterials.emplace_back();
+            LoadOpenPbrMaterial(shader, timeCode, &mat);
+        }
+        else if (token == pxr::TfToken("YbiSurface"))
+        {
+            handle.type = MaterialHandleType::Ybi;
+            handle.index = container->ybiMaterials.size();
+
+            YbiMaterial &mat = container->ybiMaterials.emplace_back();
+            LoadYbiSurface(shader, timeCode, container, &mat);
+        }
+        else
+        {
+            YBI_ASSERT(0);
+            // TODO: support non-UsdPreviewSurface material networks.
+            // FinalizePackedMaterial(&info.packed);
+        }
+    }
+    else
+    {
+        fprintf(stderr, "No surface shader resolved for %s\n", material.GetPath().GetText());
     }
 }
 

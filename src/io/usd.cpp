@@ -66,10 +66,6 @@ namespace ybi
 
 static const pxr::TfToken stToken("st", pxr::TfToken::Immortal);
 static const pxr::TfToken map1Token("map1", pxr::TfToken::Immortal);
-static const pxr::TfToken usdTransform2dToken("UsdTransform2d", pxr::TfToken::Immortal);
-static const pxr::TfToken usdPrimvarReaderFloat2Token("UsdPrimvarReader_float2",
-                                                      pxr::TfToken::Immortal);
-static const pxr::TfToken varnameToken("varname", pxr::TfToken::Immortal);
 
 #define USD_CONCURRENT_MESH_LOAD
 #define USD_YBI_ASSERT(expr) expr
@@ -1306,51 +1302,6 @@ static void ProcessCatmullClarkMesh(DataContainer *container,
 #endif
 }
 
-static void ParseSTInput(const pxr::UsdShadeShader &shader)
-{
-    pxr::UsdShadeInput stInput = shader.GetInput(stToken);
-    if (!stInput)
-    {
-        for (pxr::UsdShadeInput input : shader.GetInputs())
-        {
-            printf("%s\n", input.GetFullName().GetText());
-        }
-        return;
-    }
-
-    pxr::UsdShadeConnectableAPI sourceNode;
-    pxr::TfToken sourceOutputName;
-    pxr::UsdShadeAttributeType sourceType;
-
-    if (stInput.GetConnectedSource(&sourceNode, &sourceOutputName, &sourceType))
-    {
-        pxr::UsdPrim sourcePrim = sourceNode.GetPrim();
-        pxr::UsdShadeShader connectedShader(sourcePrim);
-
-        pxr::TfToken idToken;
-        connectedShader.GetShaderId(&idToken);
-
-        if (idToken == usdPrimvarReaderFloat2Token)
-        {
-            pxr::UsdShadeInput varnameInput = connectedShader.GetInput(varnameToken);
-
-            pxr::TfToken varname;
-            varnameInput.Get(&varname);
-
-            // for (auto &source : connectedShader.GetInput(varnameToken).GetConnectedSources())
-            // {
-            //     printf("boom: %s\n", source.sourceName.GetText());
-            //     // pxr::UsdShadeShader s = pxr::UsdShadeShader(source.source.GetPrim());
-            //     // printf("boom %s\n", s.GetInput(source.sourceName);
-            // }
-        }
-        if (idToken == usdTransform2dToken)
-        {
-            printf("woohoo\n");
-        }
-    }
-}
-
 static PrimvarValue LoadPrimvarValue(const pxr::VtValue &value)
 {
     if (value.IsHolding<bool>())
@@ -1950,116 +1901,7 @@ Scene *USDSceneLoader::LoadScene(Arena *arena,
     for (pxr::UsdShadeMaterial &material : materials)
     {
         MaterialHandle &handle = container->materialHandles.emplace_back();
-
-        pxr::UsdShadeShader shader = GetMaterialSurfaceShader(material);
-
-        if (shader)
-        {
-            const std::string materialPath = material.GetPath().GetString();
-
-            pxr::TfToken token;
-            bool foundToken = shader.GetShaderId(&token);
-
-            printf("type: %s\n", token.GetText());
-            if (foundToken && token == pxr::TfToken("UsdPreviewSurface"))
-            {
-                handle.type = MaterialHandleType::Preview;
-                handle.index = container->materials.size();
-
-                Material &mat = container->materials.emplace_back();
-
-                mat.path = material.GetPath().GetString();
-                for (const pxr::UsdShadeInput &input : shader.GetInputs())
-                {
-                    if (input.GetBaseName().GetString() != "diffuseColor")
-                        continue;
-
-                    auto sources = input.GetConnectedSources();
-
-                    if (sources.size() == 0)
-                        continue;
-                    YBI_ERROR(sources.size() == 1, "Num sources: %zu\n", sources.size());
-
-                    pxr::UsdPrim sourcePrim = sources[0].source.GetPrim();
-                    YBI_ASSERT(sourcePrim.IsA<pxr::UsdShadeShader>());
-                    pxr::UsdShadeShader shader(sourcePrim);
-
-                    pxr::TfToken shaderId;
-                    shader.GetShaderId(&shaderId);
-                    YBI_ASSERT(shaderId == pxr::TfToken("UsdUVTexture"));
-
-                    pxr::UsdShadeInput fileInput = shader.GetInput(pxr::TfToken("file"));
-                    YBI_ASSERT(fileInput);
-
-                    ParseSTInput(shader);
-
-                    pxr::SdfAssetPath assetPath;
-                    bool result = fileInput.Get(&assetPath);
-                    YBI_ASSERT(result);
-
-                    ParseUdimPaths(assetPath, fileInput.GetAttr(), timeCode, mat.diffuseUdimPaths);
-
-#if 0
-                    pxr::TfToken wrapS, wrapT;
-                    pxr::UsdShadeInput wrapSInput = shader.GetInput(pxr::TfToken("wrapS"));
-                    pxr::UsdShadeInput wrapTInput = shader.GetInput(pxr::TfToken("wrapT"));
-
-                    if (wrapSInput && wrapSInput.Get(&wrapS))
-                    {
-                        printf("wraps: %s\n", wrapS.GetText());
-                    }
-                    if (wrapTInput && wrapTInput.Get(&wrapT))
-                    {
-                        printf("wrapt: %s\n", wrapT.GetText());
-                    }
-#endif
-                }
-            }
-            else if (token == pxr::TfToken("ND_surface"))
-            {
-                handle.type = MaterialHandleType::MaterialX;
-                handle.index = container->materialXMaterials.size();
-
-                MaterialGraph &mat = container->materialXMaterials.emplace_back();
-                LoadMaterialXSurface(shader, timeCode, &mat);
-            }
-            else if (token == pxr::TfToken("ND_open_pbr_surface_surfaceshader"))
-            {
-                handle.type = MaterialHandleType::OpenPbr;
-                handle.index = container->openPbrMaterials.size();
-
-                OpenPbrMaterial &mat = container->openPbrMaterials.emplace_back();
-                LoadOpenPbrMaterial(shader, timeCode, &mat);
-            }
-            else if (token == pxr::TfToken("YbiSurface"))
-            {
-                handle.type = MaterialHandleType::Ybi;
-                handle.index = container->ybiMaterials.size();
-
-                YbiMaterial &mat = container->ybiMaterials.emplace_back();
-                LoadYbiSurface(shader, timeCode, container, &mat);
-            }
-            else
-            {
-                YBI_ASSERT(0);
-                // TODO: support non-UsdPreviewSurface material networks.
-                // FinalizePackedMaterial(&info.packed);
-            }
-        }
-        else if (pxr::UsdShadeShader shader = material.ComputeSurfaceSource(pxr::TfToken("mdl")))
-        {
-            // YBI_ASSERT(0);
-        }
-        else
-        {
-            // NOTE: empty materials???
-            for (const pxr::UsdShadeOutput &output : material.GetOutputs())
-            {
-                printf("material output: %s\n", output.GetFullName().GetText());
-            }
-            // YBI_LOGFATAL("%s\n", material.GetPath().GetString().c_str());
-            // YBI_ASSERT(0);
-        }
+        ParseUsdShadeMaterial(container, material, handle, timeCode);
     }
 
     // Handle lights

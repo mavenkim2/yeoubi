@@ -12,20 +12,13 @@ PXR_NAMESPACE_CLOSE_SCOPE
 namespace ybi
 {
 
-struct YbiMaterial;
 struct DataContainer;
+struct MaterialHandle;
+struct YbiMaterial;
 
-pxr::UsdShadeShader GetMaterialSurfaceShader(const pxr::UsdShadeMaterial &material);
-void LoadOpenPbrMaterial(const pxr::UsdShadeShader &shader,
-                         pxr::UsdTimeCode timeCode,
-                         OpenPbrMaterial *material);
-void LoadMaterialXSurface(const pxr::UsdShadeShader &shader,
-                          pxr::UsdTimeCode timeCode,
-                          MaterialGraph *material);
-
-void LoadYbiSurface(const pxr::UsdShadeShader &shader,
-                    pxr::UsdTimeCode timeCode,
-                    DataContainer *container,
-                    YbiMaterial *material);
+void ParseUsdShadeMaterial(DataContainer *container,
+                           pxr::UsdShadeMaterial &material,
+                           MaterialHandle &handle,
+                           pxr::UsdTimeCode timeCode);
 
 } // namespace ybi
