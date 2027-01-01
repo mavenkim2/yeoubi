@@ -9,10 +9,15 @@
 #include <tbb/blocked_range2d.h>
 #include <tbb/parallel_for.h>
 
+#ifdef YBI_ENABLE_OIDN
+#include "render/denoiser/denoiser.h"
+#endif
+
 namespace ybi
 {
 
-MegakernelIntegrator::MegakernelIntegrator(Device *device, size_t pixelCount) : Integrator(device)
+MegakernelIntegrator::MegakernelIntegrator(Device *device, size_t pixelCount, Denoiser *denoiser)
+    : Integrator(device), denoiser(denoiser)
 {
     kernelParamsBuffer = device->Alloc<KernelParams>(1);
     surfaceContributionBuffer = device->Alloc<Vec3f>(pixelCount);
@@ -62,7 +67,7 @@ bool MegakernelIntegrator::RenderSamples(const KernelParams &params, Vec2u outpu
         std::fill_n(vspBuffer.Data(), vspBuffer.Count(), 0.5f);
     }
 #ifdef YBI_ENABLE_OIDN
-    else if ((spp & (spp - 1)) == 0)
+    else if (denoiser && (spp & (spp - 1)) == 0)
     {
         DenoiseVSPGBuffers(outputSize);
     }
@@ -112,21 +117,21 @@ void MegakernelIntegrator::DenoiseVSPGBuffers(Vec2u outputSize)
             }
         });
 
-    denoiser.Denoise(surfaceContributionBuffer.Data(),
-                     denoisedSurfaceContributionBuffer.data(),
-                     surfaceAlbedoBuffer.Data(),
-                     surfaceNormalBuffer.Data(),
-                     outputSize.x,
-                     outputSize.y);
+    denoiser->Denoise(surfaceContributionBuffer.Data(),
+                      denoisedSurfaceContributionBuffer.data(),
+                      surfaceAlbedoBuffer.Data(),
+                      surfaceNormalBuffer.Data(),
+                      outputSize.x,
+                      outputSize.y);
 
-    denoiser.Denoise(volumeContributionBuffer.Data(),
-                     denoisedVolumeContributionBuffer.data(),
-                     volumeAlbedoBuffer.Data(),
-                     volumeNormalBuffer.Data(),
-                     outputSize.x,
-                     outputSize.y);
+    denoiser->Denoise(volumeContributionBuffer.Data(),
+                      denoisedVolumeContributionBuffer.data(),
+                      volumeAlbedoBuffer.Data(),
+                      volumeNormalBuffer.Data(),
+                      outputSize.x,
+                      outputSize.y);
 
-    denoiser.Denoise(pVol.data(), denoisedPVolBuffer.data(), outputSize.x, outputSize.y);
+    denoiser->Denoise(pVol.data(), denoisedPVolBuffer.data(), outputSize.x, outputSize.y);
 
     // Calculate VSP upfront
     // TODO: should execute on Device instead of CPU only

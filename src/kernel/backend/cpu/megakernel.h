@@ -135,8 +135,13 @@ YBI_KERNEL Megakernel(MegakernelParams *params)
         kernelParams.vspgBuffers, firstHitSurface, true, pixelIndex, radiance, albedo, normal);
 #endif
 
-    // TODO: move this out of here
-    // kernelParams.kernelOutput[pixelIndex] = state.ReadRadiance(sampleIndex);
+    // The final image uses every camera sample, including misses.
+    if (kernelParams.albedoAccumulation && kernelParams.normalAccumulation)
+    {
+        const uint32_t spp = kernelParams.accumulatedSamples;
+        AccumulateSamples(kernelParams.albedoAccumulation + pixelIndex, spp, albedo, 1);
+        AccumulateSamples(kernelParams.normalAccumulation + pixelIndex, spp, normal, 1);
+    }
     Accumulate(kernelParams, pixelIndex);
 }
 

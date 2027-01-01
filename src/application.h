@@ -16,6 +16,7 @@ namespace ybi
 
 class Arena;
 class CameraController;
+class Denoiser;
 class DeviceKernel;
 class VirtualTextureManager;
 class Integrator;
@@ -134,10 +135,14 @@ private:
     bool singlePixel = false;
     std::unique_ptr<SceneSession> session;
     KernelParams params{};
+#ifdef YBI_ENABLE_OIDN
+    std::unique_ptr<Denoiser> denoiser;
+    DeviceBuffer<Vec3f> albedo;
+    DeviceBuffer<Vec3f> normal;
+#endif
     std::unique_ptr<Integrator> integrator;
     DeviceBuffer<Vec3f> kernelOutput;
     DeviceBuffer<Vec3f> accumulation;
-    DeviceBuffer<uint8_t> outputImage;
     std::unique_ptr<DeviceKernel> accumulateKernel;
 
 public:

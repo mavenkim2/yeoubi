@@ -4,20 +4,18 @@
 #include "device/device_memory.h"
 #include "render/integrator/integrator.h"
 
-#ifdef YBI_ENABLE_OIDN
-#include "render/denoiser/denoiser.h"
-#endif
-
 namespace ybi
 {
 
 struct Device;
 struct KernelParams;
+class Denoiser;
 
 class MegakernelIntegrator : public Integrator
 {
 public:
-    MegakernelIntegrator(Device *device, size_t pixelCount);
+    MegakernelIntegrator(Device *device, size_t pixelCount, Denoiser *denoiser = nullptr);
+
     ~MegakernelIntegrator() override;
     MegakernelIntegrator(const MegakernelIntegrator &) = delete;
     MegakernelIntegrator &operator=(const MegakernelIntegrator &) = delete;
@@ -42,9 +40,7 @@ private:
 
     DeviceBuffer<Vec2u> sampleCountBuffer;
 
-#ifdef YBI_ENABLE_OIDN
-    Denoiser denoiser;
-#endif
+    Denoiser *denoiser;
 };
 
 } // namespace ybi

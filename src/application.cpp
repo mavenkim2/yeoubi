@@ -7,6 +7,7 @@
 #include "display_device/display_device.h"
 #include "input/camera_controller.h"
 #include "io/usd.h"
+#include "kernel/film/accumulate.h"
 #include "kernel/launch/kernel_params.h"
 #include "material/lut.h"
 #include "render/integrator/megakernel_integrator.h"
@@ -18,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
@@ -25,15 +27,20 @@
 #include <imgui.h>
 #endif
 
+#ifdef YBI_ENABLE_OIDN
+#include "render/denoiser/denoiser.h"
+#endif
+
 namespace ybi
 {
 
-static std::unique_ptr<Integrator> CreateIntegrator(Device *device, size_t pixelCount)
+static std::unique_ptr<Integrator>
+CreateIntegrator(Device *device, size_t pixelCount, Denoiser *denoiser = nullptr)
 {
     switch (device->GetDeviceKind())
     {
         case DeviceKind::CPU:
-            return std::make_unique<MegakernelIntegrator>(device, pixelCount);
+            return std::make_unique<MegakernelIntegrator>(device, pixelCount, denoiser);
         case DeviceKind::GPU:
             return std::make_unique<WavefrontIntegrator>(device);
         default:
@@ -578,24 +585,44 @@ OfflineApplication::OfflineApplication(DeviceKind kind,
 
     const size_t pixelCount =
         singlePixel ? 1u : static_cast<size_t>(params.imageWidth) * params.imageHeight;
+
+#ifdef YBI_ENABLE_OIDN
+    denoiser = std::make_unique<Denoiser>();
+    if (kind == DeviceKind::CPU && !singlePixel)
+    {
+        albedo = device->Alloc<Vec3f>(pixelCount);
+        normal = device->Alloc<Vec3f>(pixelCount);
+        params.albedoAccumulation = albedo.Data();
+        params.normalAccumulation = normal.Data();
+    }
+    integrator = CreateIntegrator(device.get(), pixelCount, denoiser.get());
+#else
     integrator = CreateIntegrator(device.get(), pixelCount);
+#endif
+
     kernelOutput = device->Alloc<Vec3f>(pixelCount);
     accumulation = device->Alloc<Vec3f>(pixelCount);
-    outputImage = device->Alloc<uint8_t>(pixelCount * 4);
     params.kernelOutput = kernelOutput.Data();
     params.accumulation = accumulation.Data();
-    params.imageHandle = outputImage.Address();
 
-    DeviceKernelDesc kernelDesc;
-    kernelDesc.filename = YBI_ACCUMULATE_KERNEL_PATH;
-    kernelDesc.entryName = "AccumulateSamples";
-    accumulateKernel = device->CreateDeviceKernel(kernelDesc);
+    if (kind == DeviceKind::GPU)
+    {
+        DeviceKernelDesc kernelDesc;
+        kernelDesc.filename = YBI_ACCUMULATE_KERNEL_PATH;
+        kernelDesc.entryName = "AccumulateSamples";
+        accumulateKernel = device->CreateDeviceKernel(kernelDesc);
+    }
 }
 
 OfflineApplication::~OfflineApplication()
 {
     device->WaitIdle();
-    device->Free(outputImage);
+#ifdef YBI_ENABLE_OIDN
+    if (normal)
+        device->Free(normal);
+    if (albedo)
+        device->Free(albedo);
+#endif
     device->Free(accumulation);
     device->Free(kernelOutput);
 }
@@ -628,20 +655,21 @@ void OfflineApplication::Run()
             std::exit(EXIT_FAILURE);
         }
 
-        // TODO IMPORTANT: add this back
-#if 0
-        KernelParams accumulationParams = params;
-        accumulationParams.imageWidth = outputWidth;
-        accumulationParams.imageHeight = outputHeight;
-        void *arguments[] = {&accumulationParams};
-        DeviceKernelLaunchDesc launch;
-        launch.gridX = CeilDiv(outputWidth, 8);
-        launch.gridY = CeilDiv(outputHeight, 8);
-        launch.blockX = 8;
-        launch.blockY = 8;
-        launch.arguments = arguments;
-        device->ExecuteKernel(*accumulateKernel, launch);
-#endif
+        // The CPU megakernel accumulates each sample directly.
+        if (accumulateKernel)
+        {
+            KernelParams accumulationParams = params;
+            accumulationParams.imageWidth = outputWidth;
+            accumulationParams.imageHeight = outputHeight;
+            void *arguments[] = {&accumulationParams};
+            DeviceKernelLaunchDesc launch;
+            launch.gridX = CeilDiv(outputWidth, 8);
+            launch.gridY = CeilDiv(outputHeight, 8);
+            launch.blockX = 8;
+            launch.blockY = 8;
+            launch.arguments = arguments;
+            device->ExecuteKernel(*accumulateKernel, launch);
+        }
 
         // DISABLE VT
 #if 0
@@ -663,8 +691,33 @@ void OfflineApplication::Run()
         }
         std::fprintf(stdout, "Wrote guiding cells: %s\n", guidingExportPath.c_str());
     }
-    std::vector<unsigned char> pixels(outputImage.SizeInBytes());
-    device->CopyToHost(pixels.data(), outputImage.Data(), pixels.size());
+
+    const size_t pixelCount = accumulation.Count();
+    Vec3f *linear = accumulation.Data();
+    std::vector<Vec3f> hostImage;
+    if (device->GetDeviceKind() == DeviceKind::GPU)
+    {
+        hostImage.resize(pixelCount);
+        device->CopyToHost(hostImage.data(), accumulation.Data(), accumulation.SizeInBytes());
+        linear = hostImage.data();
+    }
+
+#ifdef YBI_ENABLE_OIDN
+    // std::vector<Vec3f> denoised;
+    // if (!singlePixel)
+    // {
+    //     denoised.resize(pixelCount);
+    //     if (denoiser->Denoise(
+    //             linear, denoised.data(), albedo.Data(), normal.Data(), outputWidth, outputHeight))
+    //         linear = denoised.data();
+    //     else
+    //         std::fprintf(stderr, "Writing the unfiltered image because final denoising failed.\n");
+    // }
+#endif
+
+    std::vector<unsigned char> pixels(pixelCount * 4);
+    for (size_t i = 0; i < pixelCount; ++i)
+        WriteDisplayPixel(pixels.data() + 4 * i, linear[i]);
     if (!stbi_write_png(
             outputPath.c_str(), outputWidth, outputHeight, 4, pixels.data(), outputWidth * 4))
         std::fprintf(stderr, "Failed to write PNG: %s\n", outputPath.c_str());

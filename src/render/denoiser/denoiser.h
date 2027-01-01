@@ -12,7 +12,7 @@ class Denoiser
 public:
     Denoiser();
 
-    void Denoise(Vec3f *input,
+    bool Denoise(Vec3f *input,
                  Vec3f *output,
                  Vec3f *albedo,
                  Vec3f *normal,

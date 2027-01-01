@@ -40,6 +40,8 @@ struct KernelParams
     uint32_t sampleOffset;
     Vec3f *accumulation;
     uint32_t accumulatedSamples;
+    Vec3f *albedoAccumulation;
+    Vec3f *normalAccumulation;
 
 #if defined(YBI_ENABLE_PATH_GUIDING)
     RadianceRecorder radianceRecorder;

@@ -22,6 +22,14 @@ AccumulateSamples(T *history, uint32_t previousSamples, const T &batchSum, uint3
     return *history;
 }
 
+YBI_CPU_GPU void WriteDisplayPixel(uint8_t *pixel, const Vec3f &color)
+{
+    pixel[0] = static_cast<uint8_t>(255.f * LinearToDisplay(color.x) + 0.5f);
+    pixel[1] = static_cast<uint8_t>(255.f * LinearToDisplay(color.y) + 0.5f);
+    pixel[2] = static_cast<uint8_t>(255.f * LinearToDisplay(color.z) + 0.5f);
+    pixel[3] = 255;
+}
+
 YBI_GPU void Accumulate(const KernelParams &params, uint32_t pixelIndex)
 {
     const Vec3f *kernelOutput = params.kernelOutput;
@@ -32,15 +40,9 @@ YBI_GPU void Accumulate(const KernelParams &params, uint32_t pixelIndex)
 
     const Vec3f linearColor =
         AccumulateSamples(history, params.accumulatedSamples, value, params.samplesPerPixel);
-    const Vec3f displayColor = FastACESToneMap(linearColor);
-
-    image[4 * pixelIndex + 0] =
-        static_cast<unsigned char>(255.f * LinearToDisplay(displayColor.x) + 0.5f);
-    image[4 * pixelIndex + 1] =
-        static_cast<unsigned char>(255.f * LinearToDisplay(displayColor.y) + 0.5f);
-    image[4 * pixelIndex + 2] =
-        static_cast<unsigned char>(255.f * LinearToDisplay(displayColor.z) + 0.5f);
-    image[4 * pixelIndex + 3] = 255;
+    // Offline renders convert the linear film to PNG once, after optional denoising.
+    if (image)
+        WriteDisplayPixel(image + 4 * pixelIndex, FastACESToneMap(linearColor));
 }
 
 } // namespace ybi
