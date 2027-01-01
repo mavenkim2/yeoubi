@@ -5,7 +5,7 @@ YBI_GPU bool YBI_MATERIAL_SELF_SAMPLE(const KernelParams &params,
                                       Vec3f u)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     const Vec3f localViewDirection = frame.WorldToLocal(viewDirection);
     const Vec2f roughness = YBI_MATERIAL_ROUGHNESS(info);
     if (IsSmoothMicrofacet(roughness))
@@ -49,7 +49,7 @@ YBI_GPU Vec3f YBI_MATERIAL_SELF_EVALUATE(const KernelParams &params,
     if (IsSmoothMicrofacet(roughness))
         return Vec3f(0.f);
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     const Vec3f value = EvaluateConductorBsdf(frame.WorldToLocal(viewDirection),
                                  frame.WorldToLocal(lightDirection),
                                  YBI_MATERIAL_WEIGHT(info),
@@ -73,7 +73,7 @@ YBI_GPU float YBI_MATERIAL_SELF_PDF(const KernelParams &params,
     if (IsSmoothMicrofacet(YBI_MATERIAL_ROUGHNESS(info)))
         return 0.f;
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     return PDFConductorBsdf(frame.WorldToLocal(viewDirection),
                             frame.WorldToLocal(lightDirection),
                             YBI_MATERIAL_ROUGHNESS(info));
@@ -84,7 +84,7 @@ YBI_GPU float YBI_MATERIAL_SELF_ALBEDO(const KernelParams &params,
                                        const Vec3f &viewDirection)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     ConductorBsdf bsdf;
     bsdf.weight = YBI_MATERIAL_WEIGHT(info);
     bsdf.ior = YBI_MATERIAL_IOR(info);

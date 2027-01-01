@@ -1583,7 +1583,7 @@ std::string MaterialCompiler::Compile(
         result += "#include \"kernel/bsdf/materialx/conductor_bsdf.h\"\n";
     if (hasImage)
         result += "#include \"kernel/shading/image.h\"\n";
-    result += "#include \"kernel/bsdf/materialx/bsdf_frame.h\"\n";
+    result += "#include \"kernel/bsdf/bsdf_frame.h\"\n";
     result += "\nnamespace ybi\n{\n\n";
 
     std::unordered_set<const MaterialNodeBase *> closureInputs;

@@ -5,7 +5,7 @@ YBI_GPU bool YBI_MATERIAL_SELF_SAMPLE(const KernelParams &params,
                                       Vec3f u)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     const float roughness = YBI_MATERIAL_ROUGHNESS(info);
     Vec3f localLightDirection;
     if (!SampleContyKullaSheen(frame.WorldToLocal(viewDirection),
@@ -28,7 +28,7 @@ YBI_GPU Vec3f YBI_MATERIAL_SELF_EVALUATE(const KernelParams &params,
                                          BsdfEvaluationProperties *properties = nullptr)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     const float roughness = YBI_MATERIAL_ROUGHNESS(info);
     const Vec3f value = EvaluateContyKullaSheen(frame.WorldToLocal(viewDirection),
                                    frame.WorldToLocal(lightDirection),
@@ -49,7 +49,7 @@ YBI_GPU float YBI_MATERIAL_SELF_PDF(const KernelParams &params,
                                     const Vec3f &lightDirection)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     return PDFContyKullaSheen(frame.WorldToLocal(viewDirection),
                               frame.WorldToLocal(lightDirection),
                               YBI_MATERIAL_ROUGHNESS(info));
@@ -60,7 +60,7 @@ YBI_GPU float YBI_MATERIAL_SELF_ALBEDO(const KernelParams &params,
                                        const Vec3f &viewDirection)
 {
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     return YBI_MATERIAL_WEIGHT(info) *
            SheenAlbedo(YBI_MATERIAL_ROUGHNESS(info), frame.WorldToLocal(viewDirection).z);
 }

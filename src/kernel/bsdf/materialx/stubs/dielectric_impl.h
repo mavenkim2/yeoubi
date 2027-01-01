@@ -6,7 +6,7 @@ YBI_GPU bool YBI_MATERIAL_SELF_SAMPLE(const KernelParams &params,
 {
     bool frontFacing;
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
     const Vec3f localViewDirection = frame.WorldToLocal(viewDirection);
     const Vec2f roughness = YBI_MATERIAL_ROUGHNESS(info);
     const float ior = YBI_MATERIAL_IOR(info);
@@ -55,7 +55,7 @@ YBI_GPU Vec3f YBI_MATERIAL_SELF_EVALUATE(const KernelParams &params,
         return Vec3f(0.f);
     bool frontFacing;
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
     const float ior = YBI_MATERIAL_IOR(info);
     const float eta = frontFacing ? ior : 1.f / ior;
     const Vec3f value = EvaluateDielectricBsdf(frame.WorldToLocal(viewDirection),
@@ -82,7 +82,7 @@ YBI_GPU float YBI_MATERIAL_SELF_PDF(const KernelParams &params,
         YBI_MATERIAL_SCATTER_FLAGS != BSDF_REFLECTION)
         return 0.f;
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection);
     return PDFDielectricBsdf(frame.WorldToLocal(viewDirection),
                              frame.WorldToLocal(lightDirection),
                              YBI_MATERIAL_ROUGHNESS(info));
@@ -94,7 +94,7 @@ YBI_GPU float YBI_MATERIAL_SELF_ALBEDO(const KernelParams &params,
 {
     bool frontFacing;
     const OrthonormalBasis frame =
-        MaterialXBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
+        CreateBsdfFrame(info, YBI_MATERIAL_NORMAL(info), viewDirection, &frontFacing);
     const float ior = YBI_MATERIAL_IOR(info);
     const float eta = frontFacing ? ior : 1.f / ior;
     if (IsSmoothMicrofacet(YBI_MATERIAL_ROUGHNESS(info)))
