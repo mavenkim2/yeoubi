@@ -7,8 +7,10 @@
 #include "core/vec4f.h"
 #include "device/device.h"
 #include "kernel/geometry/cluster.h"
+#include "kernel/launch/kernel_params.h"
 #include "material/material.h"
 #include "material/shader_compilation.h"
+#include "render/sampling/cdf.h"
 #include "render/virtual_texture/manager.h"
 #include "scene/clusterizer.h"
 #include "scene/scene.h"
@@ -139,7 +141,8 @@ RenderSystem::RenderSystem(Device *device,
                            DataContainer *container,
                            Scene *rootScene,
                            VirtualTextureManager *virtualTextureManager)
-    : device(device), displayDevice(displayDevice), dataContainer(container), rootScene(rootScene)
+    : rootScene(rootScene), dataContainer(container), device(device), displayDevice(displayDevice),
+      filterManager(device)
 {
     materialManager.virtualTextureManager = virtualTextureManager;
 }
@@ -1493,6 +1496,48 @@ void MaterialManager::Update(Device *device,
         device->CopyToDevice(
             deviceScene->shaderNodes, shaderNodes.data(), sizeof(uint32_t) * shaderNodes.size());
     }
+}
+
+FilterManager::FilterManager(Device *device) : device(device)
+{
+    const float sigma = 0.5f;
+    const float exp = Gaussian(radius, 0.f, sigma);
+
+    std::vector<float> values(dim * dim);
+
+    for (uint32_t y = 0; y < dim; y++)
+    {
+        for (uint32_t x = 0; x < dim; x++)
+        {
+            const float px = Lerp(-radius, radius, (x + 0.5f) / dim);
+            const float py = Lerp(-radius, radius, (y + 0.5f) / dim);
+
+            values[y * dim + x] = GaussianEvaluate(px, py, sigma, exp, exp);
+        }
+    }
+
+    std::vector<float> conditional, marginal;
+    CreatePiecewise2DCDF(values, dim, dim, conditional, marginal);
+
+    conditionalCDF = device->Alloc<float>(conditional.size());
+    marginalCDF = device->Alloc<float>(marginal.size());
+
+    device->CopyToDevice(conditionalCDF.Data(), conditional.data(), conditionalCDF.SizeInBytes());
+    device->CopyToDevice(marginalCDF.Data(), marginal.data(), marginalCDF.SizeInBytes());
+}
+
+FilterManager::~FilterManager()
+{
+    device->Free(conditionalCDF);
+    device->Free(marginalCDF);
+}
+
+void FilterManager::PopulateKernelParams(KernelParams &params) const
+{
+    params.conditional = conditionalCDF.Data();
+    params.marginal = marginalCDF.Data();
+    params.filterDim = dim;
+    params.filterRadius = radius;
 }
 
 } // namespace ybi

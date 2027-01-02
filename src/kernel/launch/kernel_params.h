@@ -52,6 +52,12 @@ struct KernelParams
     VSPGBuffers vspgBuffers;
 #endif
 
+    // Filter tables
+    const float *conditional;
+    const float *marginal;
+    uint32_t filterDim;
+    float filterRadius;
+
     // OpenPBR lookup tables
     uint64_t opaqueDielectricEnergyComplementTexture;
     uint64_t opaqueDielectricAverageEnergyComplementTexture;

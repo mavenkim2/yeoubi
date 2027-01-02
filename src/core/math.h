@@ -176,4 +176,14 @@ YBI_GPU float ClampRandomNumber(float u)
     return u;
 }
 
+YBI_CPU_GPU float Gaussian(float x, float mu = 0, float sigma = 1)
+{
+    return 1 / Sqrt(2 * YBI_PI * sigma * sigma) * Exp(-Sqr(x - mu) / (2 * sigma * sigma));
+}
+
+YBI_CPU_GPU float GaussianEvaluate(float x, float y, float sigma, float expX, float expY)
+{
+    return (Max(0.f, Gaussian(x, 0, sigma) - expX) * Max(0.f, Gaussian(y, 0, sigma) - expY));
+}
+
 } // namespace ybi

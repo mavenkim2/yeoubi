@@ -17,6 +17,7 @@ class VirtualTextureManager;
 
 struct BufferHandle;
 struct DataContainer;
+struct KernelParams;
 struct OpenPbrMaterial;
 struct SceneImportContext;
 struct DisplayDevice;
@@ -75,6 +76,24 @@ struct MaterialManager
                 SceneImportContext *importContext);
 };
 
+class FilterManager
+{
+private:
+    Device *device;
+
+    DeviceBuffer<float> conditionalCDF;
+    DeviceBuffer<float> marginalCDF;
+
+    float radius = 1.5f;
+    uint32_t dim = 48;
+
+public:
+    FilterManager(Device *device);
+    ~FilterManager();
+
+    void PopulateKernelParams(KernelParams &params) const;
+};
+
 struct RenderSystem
 {
     struct EnvmapLightResources
@@ -96,6 +115,7 @@ struct RenderSystem
     GeometryManager geometryManager;
     MaterialManager materialManager;
     std::vector<EnvmapLightResources> envmapLightResources;
+    FilterManager filterManager;
 
     RenderSystem(Device *device,
                  DisplayDevice *displayDevice,

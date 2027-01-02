@@ -3,6 +3,7 @@
 #include "core/assert.h"
 #include "core/vec2u.h"
 #include "kernel/launch/wavefront_params.h"
+#include "kernel/sampling/cdf.h"
 #include "kernel/sampling/rng.h"
 
 namespace ybi
@@ -46,9 +47,22 @@ YBI_GPU void GenerateCameraRay(const KernelParams &params,
 
     const Vec2u raster(pixel.x + params.pixelOffsetX, pixel.y + params.pixelOffsetY);
     RNG rng = RNG::Init(raster, params.sampleOffset);
-    const float pixelX = float(raster.x) + rng.Uniform();
-    const float pixelY = float(raster.y) + rng.Uniform();
-    Vec4f cameraPos = params.cameraFromRaster * Vec4f(Vec3f(pixelX, pixelY, 0.f), 1.f);
+
+    const Vec2f u = rng.Uniform2D();
+
+#if 0
+    const Vec2f offset = u - 0.5f;
+#else
+    Vec2f uv;
+    float pdf;
+    SamplePiecewise2DCDF(
+        params.conditional, params.marginal, params.filterDim, params.filterDim, u, uv, pdf);
+    const Vec2f offset = (uv - 0.5f) * (2.f * params.filterRadius);
+
+#endif
+    const Vec2f filterSample = Vec2f(raster.x, raster.y) + 0.5f + offset;
+
+    Vec4f cameraPos = params.cameraFromRaster * Vec4f(Vec3f(filterSample, 0.f), 1.f);
     cameraPos.xyz /= cameraPos.w;
 
     const Vec3f rayOrigin = params.renderFromCamera.TransformPoint(Vec3f(0.f));

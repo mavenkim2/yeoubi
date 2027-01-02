@@ -168,6 +168,7 @@ void SceneSession::PopulateKernelParams(KernelParams &params)
     const auto &bvhs = container->GetBVHs(GeometryType::Scene);
     params.bvhHandle = bvhs.size() ? bvhs[0].handle.handle : 0;
     params.scene = renderSystem->deviceScene;
+    renderSystem->filterManager.PopulateKernelParams(params);
     params.opaqueDielectricEnergyComplementTexture = dielectricEnergy.textureObject;
     params.opaqueDielectricAverageEnergyComplementTexture = dielectricAverage.textureObject;
 }
